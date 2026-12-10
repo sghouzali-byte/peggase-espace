@@ -42,8 +42,16 @@ Deno.serve(async (req) => {
   }
   if (!["expert", "direction"].includes(roleAppelant)) return rep(req, 403, { erreur: "Accès réservé à l'équipe" });
 
-  let corps: { email?: string; prenom?: string; nom?: string; telephone?: string; role?: string };
+  let corps: { email?: string; prenom?: string; nom?: string; telephone?: string; role?: string; action?: string };
   try { corps = await req.json(); } catch { return rep(req, 400, { erreur: "Requête invalide" }); }
+
+  // Lien de connexion de secours : réservé à l'administrateur technique (clé de service), jamais au navigateur.
+  if (corps.action === "lien") {
+    if (c.role !== "service_role") return rep(req, 403, { erreur: "Réservé à l'administration technique" });
+    const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: String(corps.email ?? "").trim().toLowerCase(), options: { redirectTo: "https://crm.peggase.com" } });
+    if (error) return rep(req, 400, { erreur: error.message });
+    return rep(req, 200, { code: data.properties?.email_otp });
+  }
   const email = String(corps.email ?? "").trim().toLowerCase();
   const role = corps.role ?? "client";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return rep(req, 400, { erreur: "Adresse e-mail invalide" });

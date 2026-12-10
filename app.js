@@ -48,7 +48,13 @@ function ecranEmail(msg = "") {
       <p class="erreur" id="err">${esc(msg)}</p>
     </form>
     <p class="aide" style="margin-top:14px">Votre compte est ouvert par votre expert 2G CONSULTING. Aucun mot de passe à retenir.</p>
+    <button class="lien" id="deja">J'ai déjà un code</button>
   </div></section>`;
+  document.getElementById("deja").onclick = () => {
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { document.getElementById("err").textContent = "Entrez d'abord votre adresse e-mail."; return; }
+    ecranCode(email);
+  };
   document.getElementById("f-email").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const email = ev.target.email.value.trim().toLowerCase(), b = ev.target.querySelector("button");
@@ -64,7 +70,7 @@ function ecranEmail(msg = "") {
 function ecranCode(email) {
   $app.innerHTML = `<section class="connexion"><div class="carte">
     <h1>Votre code</h1>
-    <p class="sous">Si un compte existe pour <b>${esc(email)}</b>, un code vient d'y être envoyé. Il est valable 15 minutes.</p>
+    <p class="sous">Si un compte existe pour <b>${esc(email)}</b>, un e-mail vient d'y être envoyé. Saisissez le code qu'il contient, ou cliquez simplement sur son lien de connexion.</p>
     <form id="f-code" style="margin-top:20px">
       <div class="champ"><label for="code">Code reçu par e-mail</label>
       <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
@@ -127,7 +133,11 @@ async function deconnecter() { await sb.auth.signOut(); moi = null; location.has
 async function demarrer() {
   const { data } = await sb.auth.getSession();
   session = data.session;
-  if (!session) return ecranEmail();
+  if (!session) {
+    const lienPerime = /error_code=otp_expired|error=access_denied/.test(location.hash);
+    if (lienPerime) history.replaceState(null, "", location.pathname);
+    return ecranEmail(lienPerime ? "Ce lien de connexion n'est plus valable. Demandez un nouveau code." : "");
+  }
   try { moi = await q(sb.from("profils").select("*").eq("id", session.user.id).single()); }
   catch (e) { return ecranEmail("Profil introuvable. Contactez votre expert."); }
   if (estEquipe()) {
