@@ -1,4 +1,4 @@
-/* PEGGASE · CRM et Mon espace · v1 10/12/2026
+/* PEGGASE · CRM et Mon espace · v2 « habillage » 10/12/2026
    Base : Supabase « peggase » (Paris). Clé publique uniquement : la sécurité repose sur les règles d'accès de la base. */
 {
 const SB_URL = "https://htmvebpszlexhbsqcdjd.supabase.co";
@@ -10,82 +10,96 @@ const STATUTS = [
   ["option","Option"],["reservation","Réservation"],["financement","Financement"],["acte","Acte"],["livraison","Livraison"],
   ["clos_gagne","Clos gagné"],["clos_perdu","Clos perdu"]];
 const LIB = Object.fromEntries(STATUTS);
-const ETAPES_CLIENT = [["qualifie","Votre projet"],["en_selection","Sélection"],["propositions_envoyees","Propositions"],["reservation","Réservation"],["financement","Financement"],["acte","Acte"],["livraison","Remise des clés"]];
+// Les 5 étapes PEGGASE, vues par le client
+const ETAPES = [["Sélectionner",["nouveau","qualifie","en_selection","propositions_envoyees","option"]],["Financer",["reservation","financement"]],["Sécuriser",["acte"]],["Personnaliser",[]],["Réceptionner",["livraison","clos_gagne"]]];
 const REP = { interesse:"Intéressé", question:"Une question", refus:"Pas pour moi" };
 const MODES = { telephone:"Téléphone", visio:"Visio", bureau:"Au bureau" };
 
-const $app = document.getElementById("app"), $nav = document.getElementById("nav"), $moi = document.getElementById("moi"), $toast = document.getElementById("toast");
-let moi = null;      // profil
-let session = null;
+const ICONES = {
+  accueil:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  dossiers:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  taches:'<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+  equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+  maison:'<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>',
+  envoi:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  agenda:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  cle:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  message:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  doc:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+  etoile:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  fleche:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  retour:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  activite:'<path d="M3 12h4l3 8 4-16 3 8h4"/>',
+  bouclier:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  sortie:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/>'
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+const LOGO = (cls = "") => `<svg class="${cls}" viewBox="0 -4 539 76" role="img" aria-label="PEGGASE"><use href="#peg-logo"/></svg>`;
+
+const $app = document.getElementById("app"), $toast = document.getElementById("toast");
+let moi = null, session = null;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const nomDe = (p) => p ? [p.prenom, p.nom].filter(Boolean).join(" ") || p.email || "—" : "—";
+const init = (p) => { const n = nomDe(p).split(/\s+/).filter(Boolean); return ((n[0] || "?")[0] + (n[1] ? n[1][0] : "")).toUpperCase(); };
 const jour = (d) => d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { day:"2-digit", month:"short", year:"numeric" }) : "—";
 const heure = (d) => d ? new Date(d).toLocaleString("fr-FR", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" }) : "—";
+const hm = (d) => new Date(d).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
 const euros = (n) => n == null || n === "" ? "Prix sur demande" : Number(n).toLocaleString("fr-FR", { style:"currency", currency:"EUR", maximumFractionDigits:0 });
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const estEquipe = () => moi && (moi.role === "expert" || moi.role === "direction");
+const salut = () => (new Date().getHours() >= 18 ? "Bonsoir" : "Bonjour");
+const dateBloc = (d) => { const x = new Date(d); return `<span class="date"><small>${esc(x.toLocaleDateString("fr-FR",{weekday:"short"}))}</small><b>${x.getDate()}</b><small>${esc(x.toLocaleDateString("fr-FR",{month:"short"}))}</small></span>`; };
 
-function toast(t, ko = false) {
-  $toast.textContent = t; $toast.className = "toast on" + (ko ? " ko" : "");
-  clearTimeout(toast.t); toast.t = setTimeout(() => { $toast.className = "toast"; }, 3200);
-}
+function toast(t, ko = false) { $toast.textContent = t; $toast.className = "toast on" + (ko ? " ko" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => { $toast.className = "toast"; }, 3200); }
 function erreur(e) { console.error(e); toast(e?.message ? "Action refusée : " + e.message : "Action refusée", true); }
-async function q(promesse) { const { data, error } = await promesse; if (error) throw error; return data; }
-function form(el) { return Object.fromEntries(new FormData(el).entries()); }
-function occupe(btn, oui) { if (btn) { btn.disabled = oui; } }
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+const form = (el) => Object.fromEntries(new FormData(el).entries());
+const occupe = (b, o) => { if (b) b.disabled = o; };
+const $ = (id) => document.getElementById(id);
 
-/* ---------------- Connexion ---------------- */
+/* ================= Connexion ================= */
+function cadreConnexion(droite) {
+  $app.innerHTML = `<div class="cnx"><aside class="cnx-g">${LOGO("logo")}
+    <div><h2>Votre projet immobilier, au même endroit.</h2>
+    <ul><li>${ic("maison")} Les logements sélectionnés pour vous</li><li>${ic("message")} Vos échanges avec votre expert</li><li>${ic("agenda")} Vos rendez-vous et vos documents</li><li>${ic("bouclier")} Un espace privé, hébergé en France</li></ul></div>
+    <small>PEGGASE by 2G CONSULTING · 142 rue de Rivoli, 75001 Paris</small></aside>
+    <section class="cnx-d">${droite}</section></div>`;
+}
 function ecranEmail(msg = "") {
-  $nav.innerHTML = ""; $moi.innerHTML = "";
-  $app.innerHTML = `<section class="connexion"><div class="carte">
-    <h1>Votre espace PEGGASE</h1>
+  cadreConnexion(`<form id="f-email" novalidate><h1>Votre espace</h1>
     <p class="sous">Entrez votre adresse e-mail. Vous recevez un code de connexion à usage unique.</p>
-    <form id="f-email" style="margin-top:20px" novalidate>
-      <div class="champ"><label for="email">Adresse e-mail</label>
-      <input id="email" name="email" type="email" autocomplete="email" required></div>
-      <button class="btn" style="width:100%">Recevoir mon code</button>
-      <p class="erreur" id="err">${esc(msg)}</p>
-    </form>
-    <p class="aide" style="margin-top:14px">Votre compte est ouvert par votre expert 2G CONSULTING. Aucun mot de passe à retenir.</p>
-    <button class="lien" id="deja">J'ai déjà un code</button>
-  </div></section>`;
-  document.getElementById("deja").onclick = () => {
-    const email = document.getElementById("email").value.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { document.getElementById("err").textContent = "Entrez d'abord votre adresse e-mail."; return; }
-    ecranCode(email);
-  };
-  document.getElementById("f-email").addEventListener("submit", async (ev) => {
+    <div class="champ" style="margin-top:22px"><label for="email">Adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+    <button class="btn" style="width:100%">Recevoir mon code ${ic("fleche")}</button>
+    <p class="erreur" id="err">${esc(msg)}</p>
+    <p class="aide">Votre compte est ouvert par votre expert 2G CONSULTING. Aucun mot de passe à retenir.</p>
+    <button type="button" class="lien" id="deja">J'ai déjà un code</button></form>`);
+  $("deja").onclick = () => { const e = $("email").value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { $("err").textContent = "Entrez d'abord votre adresse e-mail."; return; } ecranCode(e); };
+  $("f-email").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const email = ev.target.email.value.trim().toLowerCase(), b = ev.target.querySelector("button");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { document.getElementById("err").textContent = "Adresse e-mail invalide."; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("err").textContent = "Adresse e-mail invalide."; return; }
     occupe(b, true);
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
     occupe(b, false);
-    // Même message que le compte existe ou non : on ne révèle pas qui a un compte.
-    if (error && !/signups not allowed|not found|user/i.test(error.message)) { document.getElementById("err").textContent = "Envoi impossible pour le moment. Réessayez dans quelques minutes."; return; }
+    if (error && !/signups not allowed|not found|user/i.test(error.message)) { $("err").textContent = "Envoi impossible pour le moment. Réessayez dans quelques minutes."; return; }
     ecranCode(email);
   });
 }
 function ecranCode(email) {
-  $app.innerHTML = `<section class="connexion"><div class="carte">
-    <h1>Votre code</h1>
-    <p class="sous">Si un compte existe pour <b>${esc(email)}</b>, un e-mail vient d'y être envoyé. Saisissez le code qu'il contient, ou cliquez simplement sur son lien de connexion.</p>
-    <form id="f-code" style="margin-top:20px">
-      <div class="champ"><label for="code">Code reçu par e-mail</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
-      <button class="btn" style="width:100%">Me connecter</button>
-      <p class="erreur" id="err"></p>
-    </form>
-    <button class="lien" id="retour">Changer d'adresse</button>
-  </div></section>`;
-  document.getElementById("retour").onclick = () => ecranEmail();
-  document.getElementById("f-code").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const b = ev.target.querySelector("button"); occupe(b, true);
+  cadreConnexion(`<form id="f-code"><h1>Votre code</h1>
+    <p class="sous">Si un compte existe pour <b>${esc(email)}</b>, un e-mail vient d'y être envoyé. Saisissez le code qu'il contient, ou cliquez simplement sur son lien.</p>
+    <div class="champ" style="margin-top:22px"><label for="code">Code reçu par e-mail</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
+    <button class="btn" style="width:100%">Me connecter ${ic("fleche")}</button><p class="erreur" id="err"></p>
+    <button type="button" class="lien" id="retour">Changer d'adresse</button></form>`);
+  $("retour").onclick = () => ecranEmail();
+  $("f-code").addEventListener("submit", async (ev) => {
+    ev.preventDefault(); const b = ev.target.querySelector("button"); occupe(b, true);
     const { error } = await sb.auth.verifyOtp({ email, token: ev.target.code.value.replace(/\s/g, ""), type: "email" });
     occupe(b, false);
-    if (error) { document.getElementById("err").textContent = "Code incorrect ou expiré."; return; }
+    if (error) { $("err").textContent = "Code incorrect ou expiré."; return; }
     demarrer();
   });
 }
@@ -93,139 +107,170 @@ async function ecranMfa() {
   const { data: f } = await sb.auth.mfa.listFactors();
   const totp = (f?.totp || []).find((x) => x.status === "verified");
   if (totp) {
-    $app.innerHTML = `<section class="connexion"><div class="carte">
-      <h1>Code de confirmation</h1>
-      <p class="sous">L'espace de l'équipe demande un second code. Ouvrez votre application d'authentification.</p>
-      <form id="f-mfa" style="margin-top:20px"><div class="champ"><label for="c">Code à 6 chiffres</label>
-      <input id="c" name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
-      <button class="btn" style="width:100%">Confirmer</button><p class="erreur" id="err"></p></form>
-      <button class="lien" id="sortir">Se déconnecter</button></div></section>`;
-    document.getElementById("sortir").onclick = deconnecter;
-    document.getElementById("f-mfa").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
+    cadreConnexion(`<form id="f-mfa"><h1>Second code</h1><p class="sous">L'espace de l'équipe demande un second code. Ouvrez votre application d'authentification.</p>
+      <div class="champ" style="margin-top:22px"><label for="c">Code à 6 chiffres</label><input id="c" name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+      <button class="btn" style="width:100%">Confirmer ${ic("fleche")}</button><p class="erreur" id="err"></p><button type="button" class="lien" id="sortir">Se déconnecter</button></form>`);
+    $("sortir").onclick = deconnecter;
+    $("f-mfa").addEventListener("submit", async (ev) => { ev.preventDefault();
       const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: ev.target.c.value.trim() });
-      if (error) { document.getElementById("err").textContent = "Code incorrect."; return; }
-      demarrer();
-    });
+      if (error) { $("err").textContent = "Code incorrect."; return; } demarrer(); });
     return;
   }
-  // Première fois : on installe le second code
   for (const x of f?.totp || []) await sb.auth.mfa.unenroll({ factorId: x.id });
   const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "PEGGASE " + Date.now() });
-  if (error) { $app.innerHTML = `<p class="charge">Installation du second code impossible : ${esc(error.message)}</p>`; return; }
-  $app.innerHTML = `<section class="connexion"><div class="carte">
-    <h1>Protégez votre accès</h1>
-    <p class="sous">Vous voyez les dossiers des clients : un second code est obligatoire. Scannez ce QR code avec une application d'authentification (Google Authenticator, Microsoft Authenticator…).</p>
+  if (error) { cadreConnexion(`<div class="boite"><p class="erreur">Installation du second code impossible : ${esc(error.message)}</p></div>`); return; }
+  cadreConnexion(`<form id="f-enr"><h1>Protégez votre accès</h1>
+    <p class="sous">Vous voyez les dossiers des clients : un second code est obligatoire. Scannez ce QR code avec Google Authenticator ou Microsoft Authenticator.</p>
     <div class="qr"><img alt="QR code à scanner" src="${esc(data.totp.qr_code)}"></div>
     <p class="aide">Ou saisissez cette clé à la main :</p><p class="secret">${esc(data.totp.secret)}</p>
-    <form id="f-enr" style="margin-top:16px"><div class="champ"><label for="c">Code affiché par l'application</label>
-    <input id="c" name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
-    <button class="btn" style="width:100%">Activer</button><p class="erreur" id="err"></p></form></div></section>`;
-  document.getElementById("f-enr").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
+    <div class="champ" style="margin-top:16px"><label for="c">Code affiché par l'application</label><input id="c" name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+    <button class="btn" style="width:100%">Activer ${ic("fleche")}</button><p class="erreur" id="err"></p></form>`);
+  $("f-enr").addEventListener("submit", async (ev) => { ev.preventDefault();
     const { error: e2 } = await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code: ev.target.c.value.trim() });
-    if (e2) { document.getElementById("err").textContent = "Code incorrect. Vérifiez l'heure de votre téléphone."; return; }
-    toast("Second code activé."); demarrer();
-  });
+    if (e2) { $("err").textContent = "Code incorrect. Vérifiez l'heure de votre téléphone."; return; }
+    toast("Second code activé."); demarrer(); });
 }
-async function deconnecter() { await sb.auth.signOut(); moi = null; location.hash = ""; ecranEmail(); }
+async function deconnecter() { await sb.auth.signOut(); moi = null; history.replaceState(null, "", location.pathname); ecranEmail(); }
 
 async function demarrer() {
   const { data } = await sb.auth.getSession();
   session = data.session;
   if (!session) {
-    const lienPerime = /error_code=otp_expired|error=access_denied/.test(location.hash);
-    if (lienPerime) history.replaceState(null, "", location.pathname);
-    return ecranEmail(lienPerime ? "Ce lien de connexion n'est plus valable. Demandez un nouveau code." : "");
+    const perime = /error_code=otp_expired|error=access_denied/.test(location.hash);
+    if (perime) history.replaceState(null, "", location.pathname);
+    return ecranEmail(perime ? "Ce lien de connexion n'est plus valable. Demandez un nouveau code." : "");
   }
   try { moi = await q(sb.from("profils").select("*").eq("id", session.user.id).single()); }
   catch (e) { return ecranEmail("Profil introuvable. Contactez votre expert."); }
-  if (estEquipe()) {
-    const { data: a } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (a?.currentLevel !== "aal2") return ecranMfa();
-  }
-  $moi.innerHTML = `<span>${esc(nomDe(moi))}</span><button class="lien" id="sortir">Se déconnecter</button>`;
-  document.getElementById("sortir").onclick = deconnecter;
+  if (estEquipe()) { const { data: a } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (a?.currentLevel !== "aal2") return ecranMfa(); }
   router();
 }
 
-/* ---------------- Routage ---------------- */
-function navigation(actif) {
+/* ================= Coquille ================= */
+function coquille(actif, contenu) {
   const liens = estEquipe()
-    ? [["dossiers","Dossiers"],["taches","Tâches"], ...(moi.role === "direction" ? [["equipe","Équipe"]] : [])]
-    : [["accueil","Mon projet"]];
-  $nav.innerHTML = liens.map(([k, t]) => `<a href="#/${k}" ${k === actif ? 'aria-current="page"' : ""}>${t}</a>`).join("");
+    ? [["accueil","accueil","Tableau de bord"],["dossiers","dossiers","Dossiers clients"],["taches","taches","Tâches et relances"], ...(moi.role === "direction" ? [["equipe","equipe","Équipe et comptes"]] : [])]
+    : [["accueil","accueil","Mon tableau de bord"],["accueil#propositions","maison","Mes propositions"],["accueil#echanges","message","Mes échanges"],["accueil#rdv","agenda","Mes rendez-vous"],["accueil#documents","doc","Mes documents"]];
+  $app.innerHTML = `<div class="shell"><aside class="side">
+    <a class="brand" href="#/accueil">${LOGO()}<small>${estEquipe() ? "CRM professionnel" : "by 2G CONSULTING"}</small></a>
+    <nav aria-label="Navigation de l'espace">${liens.map(([k, i, t]) => `<a class="it" href="#/${k}" ${k === actif ? 'aria-current="page"' : ""}>${ic(i)}${t}</a>`).join("")}</nav>
+    <div class="pied"><b>${esc(nomDe(moi))}</b>${estEquipe() ? (moi.role === "direction" ? "Direction" : "Expert immobilier") : "Espace client"}<button id="sortir">Se déconnecter</button></div>
+    </aside><main class="main">${contenu}</main></div>`;
+  $("sortir").onclick = deconnecter;
+  window.scrollTo(0, 0);
 }
+const enTete = (titre, sousTitre, droite = "") => `<div class="topbar"><div class="hello"><h1>${titre}</h1>${sousTitre ? `<p>${sousTitre}</p>` : ""}</div>
+  <div class="ligne">${droite}<div class="me-chip"><span class="av champ">${esc(init(moi))}</span><span><b>${esc(nomDe(moi))}</b><small>${estEquipe() ? (moi.role === "direction" ? "Direction" : "Expert immobilier") : "Client"}</small></span></div></div></div>`;
+
 async function router() {
   if (!moi) return;
-  const [, page, id] = (location.hash || "#/").split("/");
+  const h = (location.hash || "#/accueil").replace(/^#\/?/, "");
+  const [page, id] = h.split(/[\/#?]/);
   try {
-    if (!estEquipe()) { navigation("accueil"); return await vueClient(); }
-    if (page === "dossier" && id) { navigation("dossiers"); return await vueDossier(id); }
-    if (page === "taches") { navigation("taches"); return await vueTaches(); }
-    if (page === "equipe" && moi.role === "direction") { navigation("equipe"); return await vueEquipe(); }
-    navigation("dossiers"); return await vueDossiers();
-  } catch (e) { erreur(e); $app.innerHTML = `<p class="charge">Impossible d'afficher cette page.</p>`; }
+    if (!estEquipe()) return await vueClient(h.split("#")[1]);
+    if (page === "dossier" && id) return await vueDossier(id);
+    if (page === "dossiers") return await vueDossiers();
+    if (page === "taches") return await vueTaches();
+    if (page === "equipe" && moi.role === "direction") return await vueEquipe();
+    return await vueTableau();
+  } catch (e) { erreur(e); coquille("", `<p class="charge">Impossible d'afficher cette page.</p>`); }
 }
 window.addEventListener("hashchange", router);
 
-/* ---------------- Équipe : liste des dossiers ---------------- */
+/* ================= Équipe : tableau de bord ================= */
+async function vueTableau() {
+  const maintenant = new Date().toISOString();
+  const [dossiers, profils, props, rdv, taches, reps] = await Promise.all([
+    q(sb.from("dossiers").select("*").order("prochaine_action_date", { ascending: true })),
+    q(sb.from("profils").select("id,prenom,nom,email,role")),
+    q(sb.from("propositions").select("id,statut")),
+    q(sb.from("rendez_vous").select("*").eq("statut", "prevu").gte("debut", maintenant).order("debut").limit(5)),
+    q(sb.from("taches").select("*").eq("faite", false).order("echeance").limit(8)),
+    q(sb.from("logements_proposes").select("id,residence,lot,reponse_client,message_client,reponse_le,proposition_id,propositions(dossier_id)").not("reponse_client", "is", null).order("reponse_le", { ascending: false }).limit(5))]);
+  const P = Object.fromEntries(profils.map((p) => [p.id, p])), D = Object.fromEntries(dossiers.map((d) => [d.id, d]));
+  const ouverts = dossiers.filter((d) => !d.statut.startsWith("clos"));
+  const envoyees = props.filter((p) => p.statut !== "brouillon").length;
+  const enRetard = taches.filter((t) => t.echeance && t.echeance < aujourdhui()).length;
+  const prio = ouverts.slice(0, 5);
+  coquille("accueil", enTete(`${salut()} ${esc(moi.prenom || "")},`, "Voici la synthèse de votre activité immobilière.") + `
+  <div class="kpis">
+    <a class="kpi fonce" href="#/dossiers"><span class="ic">${ic("dossiers")}</span><span><b>${ouverts.length}</b><span>Dossiers actifs</span></span></a>
+    <a class="kpi" href="#/dossiers"><span class="ic">${ic("envoi")}</span><span><b>${envoyees}</b><span>Propositions envoyées</span></span></a>
+    <a class="kpi" href="#/accueil"><span class="ic">${ic("agenda")}</span><span><b>${rdv.length}</b><span>Rendez-vous à venir</span></span></a>
+    <a class="kpi" href="#/taches"><span class="ic">${ic("taches")}</span><span><b>${taches.length}</b><span>${enRetard ? `dont <span class="retard">${enRetard} en retard</span>` : "Tâches ouvertes"}</span></span></a>
+  </div>
+  <div class="trois">
+    <section class="carte"><div class="th"><h2>${ic("etoile")} Dossiers prioritaires</h2><a href="#/dossiers">Tous ${ic("fleche")}</a></div>
+      <ul class="liste">${prio.length ? prio.map((d) => { const r = d.prochaine_action_date && d.prochaine_action_date < aujourdhui();
+        return `<li class="clic" data-d="${esc(d.id)}" tabindex="0"><span class="q"><span class="av">${esc(init(P[d.client_id]))}</span><span><b>${esc(nomDe(P[d.client_id]))}</b><span>${esc(d.titre)}</span><span class="${r ? "retard" : ""}">${esc(d.prochaine_action || "Prochaine action à définir")} · ${esc(jour(d.prochaine_action_date))}</span></span></span><span class="statut ${esc(d.statut)}">${esc(LIB[d.statut])}</span></li>`; }).join("") : `<li class="vide">Aucun dossier ouvert. Créez le premier.</li>`}</ul></section>
+    <section class="carte"><div class="th"><h2>${ic("agenda")} Mes rendez-vous</h2></div>
+      <ul class="liste">${rdv.length ? rdv.map((r) => `<li class="clic" data-d="${esc(r.dossier_id)}" tabindex="0"><span class="q">${dateBloc(r.debut)}<span><b>${esc(D[r.dossier_id]?.titre || "Dossier")}</b><span>${esc(MODES[r.mode] || "")} · ${esc(hm(r.debut))}</span></span></span></li>`).join("") : `<li class="vide">Aucun rendez-vous à venir.</li>`}</ul></section>
+    <section class="carte"><div class="th"><h2>${ic("taches")} Tâches et relances</h2><a href="#/taches">Toutes ${ic("fleche")}</a></div>
+      <ul class="liste" id="tl">${taches.length ? taches.map((t) => `<li><span class="q"><input type="checkbox" class="cb" data-t="${esc(t.id)}" aria-label="Marquer comme faite : ${esc(t.titre)}"><span><b>${esc(t.titre)}</b><span>${esc(D[t.dossier_id]?.titre || "")}</span></span></span><span class="${t.echeance && t.echeance < aujourdhui() ? "retard" : "aide"}">${esc(jour(t.echeance))}</span></li>`).join("") : `<li class="vide">Rien en attente.</li>`}</ul></section>
+  </div>
+  <div class="deux" style="margin-top:18px">
+    <section class="carte"><div class="th"><h2>${ic("activite")} Dernières réponses des clients</h2></div>
+      <ul class="liste">${reps.length ? reps.map((x) => `<li class="clic" data-d="${esc(x.propositions?.dossier_id)}" tabindex="0"><span class="q"><span><b>${esc(x.residence)} · lot ${esc(x.lot || "—")}</b><span>${esc(D[x.propositions?.dossier_id]?.titre || "")}${x.message_client ? " · « " + esc(x.message_client) + " »" : ""}</span></span></span><span class="badge ${esc(x.reponse_client)}">${esc(REP[x.reponse_client])}</span></li>`).join("") : `<li class="vide">Les réponses de vos clients aux logements proposés apparaîtront ici.</li>`}</ul></section>
+    <div class="actions-r" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))">
+      <a class="ar p" href="#/dossiers?nouveau"><span class="ic">${ic("plus")}</span>Nouveau dossier</a>
+      <a class="ar" href="#/dossiers"><span class="ic">${ic("dossiers")}</span>Rechercher un dossier</a>
+      <a class="ar" href="#/taches"><span class="ic">${ic("taches")}</span>Mes relances</a>
+      ${moi.role === "direction" ? `<a class="ar" href="#/equipe"><span class="ic">${ic("equipe")}</span>Ajouter un expert</a>` : `<a class="ar" href="https://www.peggase.com" rel="noopener"><span class="ic">${ic("maison")}</span>Le site PEGGASE</a>`}
+    </div>
+  </div>`);
+  ouvrirLignes();
+  $("tl").addEventListener("change", async (e) => { const c = e.target.closest("[data-t]"); if (!c) return;
+    try { await q(sb.from("taches").update({ faite: c.checked }).eq("id", c.dataset.t)); c.closest("li").classList.toggle("fait", c.checked); toast(c.checked ? "Tâche faite." : "Tâche rouverte."); } catch (er) { erreur(er); } });
+}
+function ouvrirLignes() {
+  $app.querySelectorAll("[data-d]").forEach((el) => { const go = () => { if (el.dataset.d && el.dataset.d !== "undefined") location.hash = "#/dossier/" + el.dataset.d; };
+    el.addEventListener("click", (e) => { if (!e.target.closest("input,button,a")) go(); }); el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); });
+}
+
+/* ================= Équipe : dossiers ================= */
 async function vueDossiers() {
-  const [dossiers, profils] = await Promise.all([
-    q(sb.from("dossiers").select("*").order("updated_at", { ascending: false })),
-    q(sb.from("profils").select("id,prenom,nom,email,role"))]);
+  const [dossiers, profils] = await Promise.all([q(sb.from("dossiers").select("*").order("updated_at", { ascending: false })), q(sb.from("profils").select("id,prenom,nom,email,role"))]);
   const P = Object.fromEntries(profils.map((p) => [p.id, p]));
   const clients = profils.filter((p) => p.role === "client").sort((a, b) => nomDe(a).localeCompare(nomDe(b)));
   const experts = profils.filter((p) => p.role !== "client");
-  $app.innerHTML = `<div class="tete"><div><h1>Dossiers</h1><p class="sous">${dossiers.filter(d => !d.statut.startsWith("clos")).length} dossier(s) ouvert(s)</p></div>
-    <button class="btn" id="nouveau">Nouveau dossier</button></div>
+  coquille("dossiers", enTete("Dossiers clients", `${dossiers.filter((d) => !d.statut.startsWith("clos")).length} dossier(s) ouvert(s)`, `<button class="btn fr" id="nouveau">${ic("plus")} Nouveau dossier</button>`) + `
     <div id="creation"></div>
     <div class="filtres"><input id="cherche" type="search" placeholder="Rechercher un client ou un dossier" aria-label="Rechercher">
     <select id="fstat" aria-label="Filtrer par statut"><option value="">Tous les dossiers ouverts</option><option value="tous">Tous, y compris clos</option>${STATUTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></div>
-    <div class="carte" style="padding:6px 8px"><table><thead><tr><th>Dossier</th><th>Client</th><th>Statut</th><th>Prochaine action</th><th>Expert</th></tr></thead><tbody id="lignes"></tbody></table></div>`;
+    <div class="carte" style="padding:8px 10px"><table><thead><tr><th>Client</th><th>Dossier</th><th>Statut</th><th>Prochaine action</th><th>Expert</th></tr></thead><tbody id="lignes"></tbody></table></div>`);
   const dessiner = () => {
-    const t = document.getElementById("cherche").value.trim().toLowerCase(), s = document.getElementById("fstat").value;
-    const rows = dossiers.filter((d) => (s === "tous" || (s ? d.statut === s : !d.statut.startsWith("clos")))
-      && (!t || (d.titre + " " + nomDe(P[d.client_id])).toLowerCase().includes(t)));
-    document.getElementById("lignes").innerHTML = rows.length ? rows.map((d) => {
-      const retard = d.prochaine_action_date && d.prochaine_action_date < aujourdhui();
-      return `<tr class="clic" data-id="${esc(d.id)}" tabindex="0"><td data-l="Dossier"><b>${esc(d.titre)}</b></td><td data-l="Client">${esc(nomDe(P[d.client_id]))}</td>
+    const t = $("cherche").value.trim().toLowerCase(), s = $("fstat").value;
+    const rows = dossiers.filter((d) => (s === "tous" || (s ? d.statut === s : !d.statut.startsWith("clos"))) && (!t || (d.titre + " " + nomDe(P[d.client_id])).toLowerCase().includes(t)));
+    $("lignes").innerHTML = rows.length ? rows.map((d) => { const r = d.prochaine_action_date && d.prochaine_action_date < aujourdhui();
+      return `<tr class="clic" data-d="${esc(d.id)}" tabindex="0"><td data-l="Client"><span class="ligne"><span class="av">${esc(init(P[d.client_id]))}</span><b style="color:var(--prof)">${esc(nomDe(P[d.client_id]))}</b></span></td><td data-l="Dossier">${esc(d.titre)}</td>
       <td data-l="Statut"><span class="statut ${esc(d.statut)}">${esc(LIB[d.statut])}</span></td>
-      <td data-l="Prochaine action">${d.prochaine_action ? esc(d.prochaine_action) + `<br><span class="${retard ? "retard" : "aide"}">${esc(jour(d.prochaine_action_date))}</span>` : '<span class="retard">À définir</span>'}</td>
-      <td data-l="Expert">${esc(nomDe(P[d.expert_id]))}</td></tr>`; }).join("")
-      : `<tr><td colspan="5" class="vide">Aucun dossier ici.</td></tr>`;
+      <td data-l="Prochaine action">${d.prochaine_action ? esc(d.prochaine_action) + `<br><span class="${r ? "retard" : "aide"}">${esc(jour(d.prochaine_action_date))}</span>` : '<span class="retard">À définir</span>'}</td>
+      <td data-l="Expert">${esc(nomDe(P[d.expert_id]))}</td></tr>`; }).join("") : `<tr><td colspan="5" class="vide">Aucun dossier ici.</td></tr>`;
+    ouvrirLignes();
   };
-  dessiner();
-  document.getElementById("cherche").oninput = dessiner; document.getElementById("fstat").onchange = dessiner;
-  document.getElementById("lignes").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) location.hash = "#/dossier/" + tr.dataset.id; });
-  document.getElementById("lignes").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") location.hash = "#/dossier/" + tr.dataset.id; });
-  document.getElementById("nouveau").onclick = () => formulaireDossier(clients, experts);
+  dessiner(); $("cherche").oninput = dessiner; $("fstat").onchange = dessiner;
+  $("nouveau").onclick = () => formulaireDossier(clients, experts);
+  if (/nouveau/.test(location.hash)) formulaireDossier(clients, experts);
 }
 function formulaireDossier(clients, experts) {
-  const zone = document.getElementById("creation");
-  zone.innerHTML = `<form class="carte" id="f-dos" style="margin-bottom:20px"><h2>Nouveau dossier</h2>
-    <div class="grille">
-      <div class="champ"><label for="client">Client</label><select id="client" name="client"><option value="__nouveau">Nouveau client…</option>${clients.map((c) => `<option value="${esc(c.id)}">${esc(nomDe(c))} · ${esc(c.email)}</option>`).join("")}</select></div>
-      <div class="champ"><label for="titre">Titre du dossier</label><input id="titre" name="titre" required placeholder="Ex. T3 Montreuil, résidence principale"></div>
-    </div>
-    <div class="grille" id="nouv-client">
-      <div class="champ"><label for="email">E-mail du client</label><input id="email" name="email" type="email"></div>
-      <div class="champ"><label for="prenom">Prénom</label><input id="prenom" name="prenom"></div>
-      <div class="champ"><label for="nom">Nom</label><input id="nom" name="nom"></div>
-      <div class="champ"><label for="tel">Téléphone</label><input id="tel" name="telephone" type="tel"></div>
-    </div>
-    <div class="grille">
-      <div class="champ"><label for="budget">Budget</label><input id="budget" name="budget" inputmode="numeric" placeholder="Ex. 320000"></div>
+  const zone = $("creation");
+  zone.innerHTML = `<form class="carte" id="f-dos" style="margin-bottom:18px"><div class="th"><h2>${ic("plus")} Nouveau dossier</h2></div>
+    <div class="grille"><div class="champ"><label for="client">Client</label><select id="client" name="client"><option value="__nouveau">Nouveau client…</option>${clients.map((c) => `<option value="${esc(c.id)}">${esc(nomDe(c))} · ${esc(c.email)}</option>`).join("")}</select></div>
+      <div class="champ"><label for="titre">Titre du dossier</label><input id="titre" name="titre" required placeholder="Ex. T3 Montreuil, résidence principale"></div></div>
+    <div class="grille" id="nouv-client"><div class="champ"><label for="email">E-mail du client</label><input id="email" name="email" type="email"></div>
+      <div class="champ"><label for="prenom">Prénom</label><input id="prenom" name="prenom"></div><div class="champ"><label for="nom">Nom</label><input id="nom" name="nom"></div>
+      <div class="champ"><label for="tel">Téléphone</label><input id="tel" name="telephone" type="tel"></div></div>
+    <div class="grille"><div class="champ"><label for="budget">Budget (€)</label><input id="budget" name="budget" inputmode="numeric" placeholder="Ex. 320000"></div>
       <div class="champ"><label for="secteurs">Secteurs</label><input id="secteurs" name="secteurs" placeholder="Villes, départements"></div>
       <div class="champ"><label for="typo">Typologie</label><input id="typo" name="typologie" placeholder="Ex. T3"></div>
       <div class="champ"><label for="orig">Origine</label><input id="orig" name="origine" placeholder="Site, Leadpoint, recommandation…"></div>
-      ${moi.role === "direction" ? `<div class="champ"><label for="exp">Expert</label><select id="exp" name="expert">${experts.map((x) => `<option value="${esc(x.id)}" ${x.id === moi.id ? "selected" : ""}>${esc(nomDe(x))}</option>`).join("")}</select></div>` : ""}
-    </div>
+      ${moi.role === "direction" ? `<div class="champ"><label for="exp">Expert</label><select id="exp" name="expert">${experts.map((x) => `<option value="${esc(x.id)}" ${x.id === moi.id ? "selected" : ""}>${esc(nomDe(x))}</option>`).join("")}</select></div>` : ""}</div>
     <div class="ligne"><button class="btn">Créer le dossier</button><button type="button" class="btn sec" id="annuler">Annuler</button></div></form>`;
-  const sel = document.getElementById("client"), bloc = document.getElementById("nouv-client");
+  const sel = $("client"), bloc = $("nouv-client");
   sel.onchange = () => { bloc.style.display = sel.value === "__nouveau" ? "" : "none"; };
-  document.getElementById("annuler").onclick = () => { zone.innerHTML = ""; };
-  document.getElementById("f-dos").addEventListener("submit", async (ev) => {
+  $("annuler").onclick = () => { zone.innerHTML = ""; };
+  $("titre").focus();
+  $("f-dos").addEventListener("submit", async (ev) => {
     ev.preventDefault(); const v = form(ev.target), b = ev.target.querySelector("button"); occupe(b, true);
     try {
       let clientId = v.client;
@@ -234,17 +279,15 @@ function formulaireDossier(clients, experts) {
         if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erreur || error.message);
         clientId = data.id;
       }
-      const d = await q(sb.from("dossiers").insert({
-        titre: v.titre, client_id: clientId, expert_id: v.expert || moi.id, statut: "nouveau",
+      const d = await q(sb.from("dossiers").insert({ titre: v.titre, client_id: clientId, expert_id: v.expert || moi.id, statut: "nouveau",
         criteres: { budget: v.budget || null, secteurs: v.secteurs || null, typologie: v.typologie || null },
-        origine: { source: v.origine || null, saisi_par: moi.id },
-        prochaine_action: "Qualifier le projet", prochaine_action_date: aujourdhui() }).select("id").single());
+        origine: { source: v.origine || null, saisi_par: moi.id }, prochaine_action: "Qualifier le projet", prochaine_action_date: aujourdhui() }).select("id").single());
       toast("Dossier créé."); location.hash = "#/dossier/" + d.id;
     } catch (e) { erreur(e); } finally { occupe(b, false); }
   });
 }
 
-/* ---------------- Équipe : un dossier ---------------- */
+/* ================= Équipe : un dossier ================= */
 async function vueDossier(id) {
   const d = await q(sb.from("dossiers").select("*").eq("id", id).single());
   const [profils, props, ech, notes, taches, rdv, docs] = await Promise.all([
@@ -255,104 +298,92 @@ async function vueDossier(id) {
     q(sb.from("taches").select("*").eq("dossier_id", id).order("faite").order("echeance")),
     q(sb.from("rendez_vous").select("*").eq("dossier_id", id).order("debut")),
     q(sb.from("documents").select("*").eq("dossier_id", id).order("created_at", { ascending: false }))]);
-  const P = Object.fromEntries(profils.map((p) => [p.id, p])), cl = P[d.client_id];
-  const cr = d.criteres || {};
-  $app.innerHTML = `<p><a href="#/dossiers">← Dossiers</a></p>
-  <div class="tete"><div><h1>${esc(d.titre)}</h1><p class="sous">${esc(nomDe(cl))} · ${esc(cl?.email || "")}${cl?.telephone ? " · " + esc(cl.telephone) : ""}</p>
-  <p class="aide">Budget ${esc(cr.budget ? euros(cr.budget) : "non renseigné")} · ${esc(cr.secteurs || "secteurs à préciser")} · ${esc(cr.typologie || "typologie à préciser")} · origine ${esc(d.origine?.source || "non renseignée")}</p></div>
-  <span class="statut ${esc(d.statut)}">${esc(LIB[d.statut])}</span></div>
+  const P = Object.fromEntries(profils.map((p) => [p.id, p])), cl = P[d.client_id], cr = d.criteres || {};
+  coquille("dossiers", `<a class="fil-ariane" href="#/dossiers">${ic("retour")} Dossiers clients</a>
+  <div class="entete"><span class="av">${esc(init(cl))}</span><div><h1>${esc(nomDe(cl))}</h1><p>${esc(d.titre)} · ${esc(cl?.email || "")}${cl?.telephone ? " · " + esc(cl.telephone) : ""}</p>
+    <div class="crit"><span>${esc(cr.budget ? euros(cr.budget) : "Budget à préciser")}</span><span>${esc(cr.secteurs || "Secteurs à préciser")}</span><span>${esc(cr.typologie || "Typologie à préciser")}</span><span>Origine : ${esc(d.origine?.source || "non renseignée")}</span></div></div>
+    <span class="statut ${esc(d.statut)}">${esc(LIB[d.statut])}</span></div>
   <div class="deux"><div class="pile">
-    <section class="carte"><h2>Suivi</h2><form id="f-suivi"><div class="grille">
+    <section class="carte"><div class="th"><h2>${ic("activite")} Suivi</h2></div><form id="f-suivi"><div class="grille">
       <div class="champ"><label for="st">Statut</label><select id="st" name="statut">${STATUTS.map(([k, t]) => `<option value="${k}" ${k === d.statut ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="champ"><label for="pa">Prochaine action</label><input id="pa" name="prochaine_action" value="${esc(d.prochaine_action || "")}" required></div>
-      <div class="champ"><label for="pd">Pour le</label><input id="pd" name="prochaine_action_date" type="date" value="${esc(d.prochaine_action_date || "")}" required></div>
-    </div><div class="champ" id="raison" ${d.statut === "clos_perdu" ? "" : 'style="display:none"'}><label for="rc">Raison de la clôture</label><input id="rc" name="raison_cloture" value="${esc(d.raison_cloture || "")}"></div>
-    <button class="btn petit">Enregistrer</button></form></section>
-
-    <section class="carte"><div class="ligne" style="justify-content:space-between"><h2 style="margin:0">Propositions</h2><button class="btn petit sec" id="np">Nouvelle proposition</button></div>
-      <div id="zone-prop"></div>
-      ${props.length ? props.map((p) => blocPropositionEquipe(p)).join("") : '<p class="vide">Aucune proposition pour le moment.</p>'}</section>
-
-    <section class="carte"><h2>Échanges avec le client</h2><p class="aide" style="margin-top:-8px">Le client voit ces messages dans son espace.</p>
-      <div class="fil" id="fil">${ech.length ? ech.map((m) => `<div class="msg ${m.auteur_id === d.client_id ? "" : "moi"}">${esc(m.contenu)}<small>${esc(nomDe(P[m.auteur_id]))} · ${esc(heure(m.created_at))}</small></div>`).join("") : '<p class="vide">Aucun message.</p>'}</div>
+      <div class="champ"><label for="pd">Pour le</label><input id="pd" name="prochaine_action_date" type="date" value="${esc(d.prochaine_action_date || "")}" required></div></div>
+      <div class="champ" id="raison" ${d.statut === "clos_perdu" ? "" : 'style="display:none"'}><label for="rc">Raison de la clôture</label><input id="rc" name="raison_cloture" value="${esc(d.raison_cloture || "")}"></div>
+      <button class="btn petit">Enregistrer</button></form></section>
+    <section class="carte"><div class="th"><h2>${ic("maison")} Propositions</h2><button class="btn petit fr" id="np">${ic("plus")} Nouvelle proposition</button></div>
+      <div id="zone-prop"></div>${props.length ? props.map(blocPropositionEquipe).join("") : '<p class="vide">Aucune proposition pour le moment.</p>'}</section>
+    <section class="carte"><div class="th"><h2>${ic("message")} Échanges avec le client</h2><span class="aide">Visibles dans son espace</span></div>
+      <div class="fil">${ech.length ? ech.map((m) => `<div class="msg ${m.auteur_id === d.client_id ? "" : "moi"}">${esc(m.contenu)}<small>${esc(nomDe(P[m.auteur_id]))} · ${esc(heure(m.created_at))}</small></div>`).join("") : '<p class="vide">Aucun message.</p>'}</div>
       <form id="f-msg" class="ligne"><input name="contenu" aria-label="Message au client" placeholder="Écrire au client" required style="flex:1"><button class="btn petit">Envoyer</button></form></section>
   </div><div class="pile">
-    <section class="carte"><h2>Tâches</h2><ul class="liste" id="taches">${taches.length ? taches.map((t) => `<li class="${t.faite ? "fait" : ""}"><span><b>${esc(t.titre)}</b><br><span class="${!t.faite && t.echeance && t.echeance < aujourdhui() ? "retard" : "aide"}">${esc(jour(t.echeance))}</span></span><button class="lien" data-t="${esc(t.id)}" data-f="${t.faite ? 1 : 0}">${t.faite ? "Rouvrir" : "Fait"}</button></li>`).join("") : '<li class="vide" style="border:0">Aucune tâche.</li>'}</ul>
+    <section class="carte"><div class="th"><h2>${ic("taches")} Tâches</h2></div>
+      <ul class="liste" id="taches">${taches.length ? taches.map((t) => `<li class="${t.faite ? "fait" : ""}"><span class="q"><input type="checkbox" class="cb" data-t="${esc(t.id)}" ${t.faite ? "checked" : ""} aria-label="Faite : ${esc(t.titre)}"><span><b>${esc(t.titre)}</b></span></span><span class="${!t.faite && t.echeance && t.echeance < aujourdhui() ? "retard" : "aide"}">${esc(jour(t.echeance))}</span></li>`).join("") : '<li class="vide">Aucune tâche.</li>'}</ul>
       <form id="f-tache" style="margin-top:12px"><div class="grille"><div class="champ"><label for="tt">Nouvelle tâche</label><input id="tt" name="titre" required></div><div class="champ"><label for="te">Échéance</label><input id="te" name="echeance" type="date" value="${aujourdhui()}"></div></div><button class="btn petit sec">Ajouter</button></form></section>
-
-    <section class="carte"><h2>Rendez-vous</h2><ul class="liste">${rdv.length ? rdv.map((r) => `<li><span><b>${esc(heure(r.debut))}</b> · ${esc(MODES[r.mode] || "")}</span><select data-r="${esc(r.id)}" aria-label="Statut du rendez-vous"><option value="prevu" ${r.statut === "prevu" ? "selected" : ""}>Prévu</option><option value="fait" ${r.statut === "fait" ? "selected" : ""}>Fait</option><option value="annule" ${r.statut === "annule" ? "selected" : ""}>Annulé</option></select></li>`).join("") : '<li class="vide" style="border:0">Aucun rendez-vous.</li>'}</ul>
+    <section class="carte"><div class="th"><h2>${ic("agenda")} Rendez-vous</h2></div>
+      <ul class="liste">${rdv.length ? rdv.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "")}</b><span>${esc(hm(r.debut))}</span></span></span><select data-r="${esc(r.id)}" aria-label="Statut du rendez-vous" style="max-width:120px;min-height:36px;padding:4px 10px"><option value="prevu" ${r.statut === "prevu" ? "selected" : ""}>Prévu</option><option value="fait" ${r.statut === "fait" ? "selected" : ""}>Fait</option><option value="annule" ${r.statut === "annule" ? "selected" : ""}>Annulé</option></select></li>`).join("") : '<li class="vide">Aucun rendez-vous.</li>'}</ul>
       <form id="f-rdv" style="margin-top:12px"><div class="grille"><div class="champ"><label for="rd">Date et heure</label><input id="rd" name="debut" type="datetime-local" required></div><div class="champ"><label for="rm">Mode</label><select id="rm" name="mode"><option value="telephone">Téléphone</option><option value="visio">Visio</option><option value="bureau">Au bureau</option></select></div></div><button class="btn petit sec">Ajouter</button></form></section>
-
-    <section class="carte"><h2>Documents</h2><ul class="liste">${docs.length ? docs.map((x) => `<li><span><b>${esc(x.nom)}</b><br><span class="aide">${x.visibilite === "client" ? "Visible par le client" : "Interne"} · ${esc(jour(x.created_at))}</span></span><span class="ligne"><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button><button class="lien" data-vis="${esc(x.id)}" data-v="${esc(x.visibilite)}">${x.visibilite === "client" ? "Rendre interne" : "Montrer au client"}</button></span></li>`).join("") : '<li class="vide" style="border:0">Aucun document.</li>'}</ul>
-      <form id="f-doc" style="margin-top:12px"><div class="champ"><label for="fi">Fichier (PDF, image, 10 Mo au plus)</label><input id="fi" name="fichier" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required></div>
+    <section class="carte"><div class="th"><h2>${ic("doc")} Documents</h2></div>
+      <ul class="liste">${docs.length ? docs.map((x) => `<li><span class="q"><span><b>${esc(x.nom)}</b><span>${x.visibilite === "client" ? "Visible par le client" : "Interne"} · ${esc(jour(x.created_at))}</span></span></span><span class="ligne"><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button><button class="lien" data-vis="${esc(x.id)}" data-v="${esc(x.visibilite)}">${x.visibilite === "client" ? "Rendre interne" : "Montrer au client"}</button></span></li>`).join("") : '<li class="vide">Aucun document.</li>'}</ul>
+      <form id="f-doc" style="margin-top:12px"><div class="champ"><label for="fi">Fichier (PDF ou image, 10 Mo au plus)</label><input id="fi" name="fichier" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required></div>
       <div class="champ"><label for="vi">Visibilité</label><select id="vi" name="visibilite"><option value="interne">Interne</option><option value="client">Visible par le client</option></select></div><button class="btn petit sec">Déposer</button></form></section>
-
-    <section class="carte note"><h2>Notes internes</h2><p class="aide" style="margin-top:-8px">Jamais visibles par le client.</p>
-      <form id="f-note" style="margin:10px 0"><textarea name="contenu" aria-label="Nouvelle note interne" required></textarea><button class="btn petit sec" style="margin-top:8px">Ajouter la note</button></form>
-      <ul class="liste">${notes.map((n) => `<li style="display:block;background:#fff"><div>${esc(n.contenu)}</div><span class="aide">${esc(nomDe(P[n.auteur_id]))} · ${esc(heure(n.created_at))}</span></li>`).join("")}</ul></section>
-  </div></div>`;
+    <section class="carte note"><div class="th"><h2>${ic("bouclier")} Notes internes</h2><span class="aide">Jamais visibles par le client</span></div>
+      <form id="f-note" style="margin-bottom:10px"><textarea name="contenu" aria-label="Nouvelle note interne" required></textarea><button class="btn petit sec" style="margin-top:8px">Ajouter la note</button></form>
+      <ul class="liste">${notes.map((n) => `<li><div>${esc(n.contenu)}</div><span class="aide">${esc(nomDe(P[n.auteur_id]))} · ${esc(heure(n.created_at))}</span></li>`).join("")}</ul></section>
+  </div></div>`);
   const recharger = () => vueDossier(id);
-  const st = document.getElementById("st"); st.onchange = () => { document.getElementById("raison").style.display = st.value === "clos_perdu" ? "" : "none"; };
-  document.getElementById("f-suivi").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
+  const st = $("st"); st.onchange = () => { $("raison").style.display = st.value === "clos_perdu" ? "" : "none"; };
+  $("f-suivi").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
     try { await q(sb.from("dossiers").update({ statut: v.statut, prochaine_action: v.prochaine_action, prochaine_action_date: v.prochaine_action_date, raison_cloture: v.raison_cloture || null }).eq("id", id)); toast("Suivi enregistré."); recharger(); } catch (e) { erreur(e); } });
-  document.getElementById("f-msg").addEventListener("submit", async (ev) => { ev.preventDefault();
-    try { await q(sb.from("echanges").insert({ dossier_id: id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); recharger(); } catch (e) { erreur(e); } });
-  document.getElementById("f-note").addEventListener("submit", async (ev) => { ev.preventDefault();
-    try { await q(sb.from("notes_internes").insert({ dossier_id: id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); recharger(); } catch (e) { erreur(e); } });
-  document.getElementById("f-tache").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
-    try { await q(sb.from("taches").insert({ dossier_id: id, responsable_id: moi.id, titre: v.titre, echeance: v.echeance || null })); recharger(); } catch (e) { erreur(e); } });
-  document.getElementById("taches").addEventListener("click", async (e) => { const b = e.target.closest("[data-t]"); if (!b) return;
-    try { await q(sb.from("taches").update({ faite: b.dataset.f !== "1" }).eq("id", b.dataset.t)); recharger(); } catch (er) { erreur(er); } });
-  document.getElementById("f-rdv").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
-    try { await q(sb.from("rendez_vous").insert({ dossier_id: id, debut: new Date(v.debut).toISOString(), mode: v.mode })); toast("Rendez-vous ajouté."); recharger(); } catch (e) { erreur(e); } });
+  $("f-msg").addEventListener("submit", async (ev) => { ev.preventDefault(); try { await q(sb.from("echanges").insert({ dossier_id: id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); recharger(); } catch (e) { erreur(e); } });
+  $("f-note").addEventListener("submit", async (ev) => { ev.preventDefault(); try { await q(sb.from("notes_internes").insert({ dossier_id: id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); recharger(); } catch (e) { erreur(e); } });
+  $("f-tache").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target); try { await q(sb.from("taches").insert({ dossier_id: id, responsable_id: moi.id, titre: v.titre, echeance: v.echeance || null })); recharger(); } catch (e) { erreur(e); } });
+  $("taches").addEventListener("change", async (e) => { const c = e.target.closest("[data-t]"); if (!c) return; try { await q(sb.from("taches").update({ faite: c.checked }).eq("id", c.dataset.t)); recharger(); } catch (er) { erreur(er); } });
+  $("f-rdv").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target); try { await q(sb.from("rendez_vous").insert({ dossier_id: id, debut: new Date(v.debut).toISOString(), mode: v.mode })); toast("Rendez-vous ajouté."); recharger(); } catch (e) { erreur(e); } });
   $app.querySelectorAll("select[data-r]").forEach((s) => s.onchange = async () => { try { await q(sb.from("rendez_vous").update({ statut: s.value }).eq("id", s.dataset.r)); toast("Rendez-vous mis à jour."); } catch (e) { erreur(e); } });
-  document.getElementById("f-doc").addEventListener("submit", async (ev) => { ev.preventDefault();
+  $("f-doc").addEventListener("submit", async (ev) => { ev.preventDefault();
     const f = ev.target.fichier.files[0], vis = ev.target.visibilite.value, b = ev.target.querySelector("button");
     if (!f) return; if (f.size > 10 * 1024 * 1024) return toast("Fichier trop lourd (10 Mo au plus).", true);
     const propre = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80);
     const chemin = `${id}/${crypto.randomUUID()}-${propre}`; occupe(b, true);
-    try {
-      const doc = await q(sb.from("documents").insert({ dossier_id: id, nom: f.name.slice(0, 120), chemin_stockage: chemin, visibilite: vis, depose_par: moi.id }).select("id").single());
+    try { const doc = await q(sb.from("documents").insert({ dossier_id: id, nom: f.name.slice(0, 120), chemin_stockage: chemin, visibilite: vis, depose_par: moi.id }).select("id").single());
       const { error } = await sb.storage.from("documents").upload(chemin, f, { contentType: f.type, upsert: false });
       if (error) { await sb.from("documents").delete().eq("id", doc.id); throw error; }
-      toast("Document déposé."); recharger();
-    } catch (e) { erreur(e); } finally { occupe(b, false); } });
+      toast("Document déposé."); recharger(); } catch (e) { erreur(e); } finally { occupe(b, false); } });
   $app.querySelectorAll("[data-dl]").forEach((b) => b.onclick = () => ouvrirDoc(b.dataset.dl));
   $app.querySelectorAll("[data-vis]").forEach((b) => b.onclick = async () => { try { await q(sb.from("documents").update({ visibilite: b.dataset.v === "client" ? "interne" : "client" }).eq("id", b.dataset.vis)); recharger(); } catch (e) { erreur(e); } });
-  document.getElementById("np").onclick = () => formulaireProposition(id, recharger);
+  $("np").onclick = () => formulaireProposition(id, recharger);
   brancherPropositions(recharger);
+}
+function carteLogement(x, client) {
+  return `<div class="lgt"><b style="color:var(--prof)">${esc(x.residence)}</b><span class="aide">Lot ${esc(x.lot || "—")}${x.typologie ? " · " + esc(x.typologie) : ""}${x.surface ? " · " + esc(x.surface) + " m²" : ""}${x.etage ? " · étage " + esc(x.etage) : ""}</span>
+    <span class="prix">${esc(euros(x.prix))}</span>${x.commentaire_expert ? `<span>${esc(x.commentaire_expert)}</span>` : ""}
+    ${x.reponse_client ? `<span class="rep">${client ? "Votre réponse : " : ""}<span class="badge ${esc(x.reponse_client)}">${esc(REP[x.reponse_client])}</span>${!client && x.message_client ? " « " + esc(x.message_client) + " »" : ""}</span>` : ""}`;
 }
 function blocPropositionEquipe(p) {
   const l = p.logements_proposes || [];
-  return `<div class="prop"><div class="ligne" style="justify-content:space-between"><h3>${esc(p.titre)}</h3>
-    <span class="badge">${p.statut === "brouillon" ? "Brouillon, invisible pour le client" : "Envoyée le " + esc(jour(p.envoyee_le))}</span></div>
+  return `<div class="prop"><div class="ligne" style="justify-content:space-between"><h3>${esc(p.titre)}</h3><span class="badge">${p.statut === "brouillon" ? "Brouillon, invisible pour le client" : "Publiée le " + esc(jour(p.envoyee_le))}</span></div>
     ${p.message ? `<p>${esc(p.message)}</p>` : ""}
-    <div class="logements">${l.map((x) => `<div class="lgt"><b>${esc(x.residence)}</b><span class="aide">Lot ${esc(x.lot || "—")} · ${esc(x.typologie || "")} ${x.surface ? "· " + esc(x.surface) + " m²" : ""} ${x.etage ? "· étage " + esc(x.etage) : ""}</span>
-      <span class="prix">${esc(euros(x.prix))}</span>${x.commentaire_expert ? `<span>${esc(x.commentaire_expert)}</span>` : ""}
-      ${x.reponse_client ? `<span class="rep"><span class="badge ${esc(x.reponse_client)}">${esc(REP[x.reponse_client])}</span> ${esc(x.message_client || "")}</span>` : (p.statut !== "brouillon" ? '<span class="aide">Pas encore de réponse</span>' : "")}
-      ${p.statut === "brouillon" ? `<button class="lien" data-suppl="${esc(x.id)}">Retirer</button>` : ""}</div>`).join("")}</div>
+    <div class="logements">${l.map((x) => carteLogement(x, false) + `${!x.reponse_client && p.statut !== "brouillon" ? '<span class="aide">Pas encore de réponse</span>' : ""}${p.statut === "brouillon" ? `<button class="lien" data-suppl="${esc(x.id)}" style="justify-self:start">Retirer</button>` : ""}</div>`).join("")}</div>
     ${p.statut === "brouillon" ? `<details><summary>Ajouter un logement</summary><form class="f-lgt" data-p="${esc(p.id)}"><div class="grille">
       <div class="champ"><label>Résidence</label><input name="residence" required></div><div class="champ"><label>Lot</label><input name="lot"></div>
       <div class="champ"><label>Typologie</label><input name="typologie" placeholder="T3"></div><div class="champ"><label>Surface (m²)</label><input name="surface" inputmode="decimal"></div>
       <div class="champ"><label>Étage</label><input name="etage"></div><div class="champ"><label>Prix (€)</label><input name="prix" inputmode="numeric"></div></div>
       <div class="champ"><label>Commentaire pour le client</label><textarea name="commentaire_expert"></textarea></div><button class="btn petit sec">Ajouter</button></form></details>
-      <div class="ligne" style="margin-top:10px"><button class="btn petit" data-envoi="${esc(p.id)}" ${l.length ? "" : "disabled"}>Publier dans l'espace du client</button><button class="lien" data-supp="${esc(p.id)}">Supprimer le brouillon</button></div>` : ""}</div>`;
+      <div class="ligne" style="margin-top:10px"><button class="btn petit fr" data-envoi="${esc(p.id)}" ${l.length ? "" : "disabled"}>Publier dans l'espace du client</button><button class="lien" data-supp="${esc(p.id)}">Supprimer le brouillon</button></div>` : ""}</div>`;
 }
 function brancherPropositions(recharger) {
+  const num = (s) => s ? Number(String(s).replace(/\s/g, "").replace(",", ".")) || null : null;
   $app.querySelectorAll(".f-lgt").forEach((f) => f.addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(f);
-    const num = (s) => s ? Number(String(s).replace(/\s/g, "").replace(",", ".")) || null : null;
     try { await q(sb.from("logements_proposes").insert({ proposition_id: f.dataset.p, residence: v.residence, lot: v.lot || null, typologie: v.typologie || null, surface: num(v.surface), etage: v.etage || null, prix: num(v.prix), commentaire_expert: v.commentaire_expert || null })); recharger(); } catch (e) { erreur(e); } }));
-  $app.querySelectorAll("[data-envoi]").forEach((b) => b.onclick = async () => {
-    try { await q(sb.from("propositions").update({ statut: "envoyee", envoyee_le: new Date().toISOString() }).eq("id", b.dataset.envoi)); toast("Proposition visible dans l'espace du client."); recharger(); } catch (e) { erreur(e); } });
+  $app.querySelectorAll("[data-envoi]").forEach((b) => b.onclick = async () => { try { await q(sb.from("propositions").update({ statut: "envoyee", envoyee_le: new Date().toISOString() }).eq("id", b.dataset.envoi)); toast("Proposition visible dans l'espace du client."); recharger(); } catch (e) { erreur(e); } });
   $app.querySelectorAll("[data-supp]").forEach((b) => b.onclick = async () => { try { await q(sb.from("propositions").delete().eq("id", b.dataset.supp)); recharger(); } catch (e) { erreur(e); } });
   $app.querySelectorAll("[data-suppl]").forEach((b) => b.onclick = async () => { try { await q(sb.from("logements_proposes").delete().eq("id", b.dataset.suppl)); recharger(); } catch (e) { erreur(e); } });
 }
 function formulaireProposition(id, recharger) {
-  const z = document.getElementById("zone-prop");
-  z.innerHTML = `<form id="f-prop" style="margin:12px 0 18px"><div class="champ"><label for="pt">Titre</label><input id="pt" name="titre" required placeholder="Ex. Sélection du 10 décembre"></div>
+  $("zone-prop").innerHTML = `<form id="f-prop" style="margin:4px 0 18px"><div class="champ"><label for="pt">Titre</label><input id="pt" name="titre" required placeholder="Ex. Sélection du 10 décembre"></div>
     <div class="champ"><label for="pm">Message au client</label><textarea id="pm" name="message"></textarea></div><button class="btn petit">Créer le brouillon</button></form>`;
-  document.getElementById("f-prop").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
-    try { await q(sb.from("propositions").insert({ dossier_id: id, titre: v.titre, message: v.message || null })); recharger(); } catch (e) { erreur(e); } });
+  $("pt").focus();
+  $("f-prop").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target); try { await q(sb.from("propositions").insert({ dossier_id: id, titre: v.titre, message: v.message || null })); recharger(); } catch (e) { erreur(e); } });
 }
 async function ouvrirDoc(chemin) {
   const { data, error } = await sb.storage.from("documents").createSignedUrl(chemin, 60);
@@ -360,70 +391,74 @@ async function ouvrirDoc(chemin) {
   const a = document.createElement("a"); a.href = data.signedUrl; a.target = "_blank"; a.rel = "noopener"; a.click();
 }
 
-/* ---------------- Équipe : tâches ---------------- */
+/* ================= Équipe : tâches ================= */
 async function vueTaches() {
   const [taches, dossiers] = await Promise.all([q(sb.from("taches").select("*").eq("faite", false).order("echeance")), q(sb.from("dossiers").select("id,titre"))]);
   const D = Object.fromEntries(dossiers.map((d) => [d.id, d]));
-  $app.innerHTML = `<div class="tete"><div><h1>Tâches</h1><p class="sous">${taches.length} tâche(s) ouverte(s)</p></div></div>
-  <div class="carte" style="padding:6px 8px"><table><thead><tr><th>Tâche</th><th>Dossier</th><th>Échéance</th><th></th></tr></thead><tbody>
-  ${taches.length ? taches.map((t) => `<tr><td data-l="Tâche"><b>${esc(t.titre)}</b></td><td data-l="Dossier"><a href="#/dossier/${esc(t.dossier_id)}">${esc(D[t.dossier_id]?.titre || "Dossier")}</a></td>
-  <td data-l="Échéance" class="${t.echeance && t.echeance < aujourdhui() ? "retard" : ""}">${esc(jour(t.echeance))}</td><td><button class="lien" data-t="${esc(t.id)}">Fait</button></td></tr>`).join("") : '<tr><td colspan="4" class="vide">Rien en attente.</td></tr>'}
-  </tbody></table></div>`;
-  $app.querySelectorAll("[data-t]").forEach((b) => b.onclick = async () => { try { await q(sb.from("taches").update({ faite: true }).eq("id", b.dataset.t)); vueTaches(); } catch (e) { erreur(e); } });
+  const retard = taches.filter((t) => t.echeance && t.echeance < aujourdhui()).length;
+  coquille("taches", enTete("Tâches et relances", `${taches.length} tâche(s) ouverte(s)${retard ? `, dont ${retard} en retard` : ""}`) + `
+  <section class="carte"><ul class="liste" id="tl">${taches.length ? taches.map((t) => `<li><span class="q"><input type="checkbox" class="cb" data-t="${esc(t.id)}" aria-label="Faite : ${esc(t.titre)}"><span><b>${esc(t.titre)}</b><span><a href="#/dossier/${esc(t.dossier_id)}">${esc(D[t.dossier_id]?.titre || "Dossier")}</a></span></span></span><span class="${t.echeance && t.echeance < aujourdhui() ? "retard" : "aide"}">${esc(jour(t.echeance))}</span></li>`).join("") : '<li class="vide">Rien en attente.</li>'}</ul></section>`);
+  $("tl").addEventListener("change", async (e) => { const c = e.target.closest("[data-t]"); if (!c) return; try { await q(sb.from("taches").update({ faite: c.checked }).eq("id", c.dataset.t)); c.closest("li").classList.toggle("fait", c.checked); toast("Tâche faite."); } catch (er) { erreur(er); } });
 }
 
-/* ---------------- Direction : équipe et comptes ---------------- */
+/* ================= Direction : équipe ================= */
 async function vueEquipe() {
   const profils = await q(sb.from("profils").select("*").order("role").order("nom"));
-  $app.innerHTML = `<div class="tete"><div><h1>Équipe et comptes</h1><p class="sous">Seule la direction voit cette page.</p></div></div>
-  <form class="carte" id="f-membre" style="margin-bottom:20px"><h2>Ajouter un membre de l'équipe</h2><div class="grille">
+  coquille("equipe", enTete("Équipe et comptes", "Seule la direction voit cette page.") + `
+  <div class="deux"><section class="carte" style="padding:8px 10px"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th></tr></thead><tbody>
+  ${profils.map((p) => `<tr><td data-l="Nom"><span class="ligne"><span class="av">${esc(init(p))}</span><b style="color:var(--prof)">${esc(nomDe(p))}</b></span></td><td data-l="E-mail">${esc(p.email)}</td><td data-l="Rôle">${p.id === moi.id ? `<span class="statut">${esc(p.role)}</span>` : `<select data-p="${esc(p.id)}" aria-label="Rôle de ${esc(nomDe(p))}" style="max-width:150px">${["client","expert","direction"].map((r) => `<option ${r === p.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td></tr>`).join("")}
+  </tbody></table></section>
+  <form class="carte" id="f-membre"><div class="th"><h2>${ic("plus")} Ajouter un membre</h2></div>
     <div class="champ"><label for="me">E-mail</label><input id="me" name="email" type="email" required></div>
-    <div class="champ"><label for="mp">Prénom</label><input id="mp" name="prenom" required></div>
-    <div class="champ"><label for="mn">Nom</label><input id="mn" name="nom" required></div>
-    <div class="champ"><label for="mr">Rôle</label><select id="mr" name="role"><option value="expert">Expert</option><option value="direction">Direction</option></select></div></div>
-    <button class="btn petit">Créer le compte</button></form>
-  <div class="carte" style="padding:6px 8px"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th></tr></thead><tbody>
-  ${profils.map((p) => `<tr><td data-l="Nom">${esc(nomDe(p))}</td><td data-l="E-mail">${esc(p.email)}</td><td data-l="Rôle">${p.id === moi.id ? esc(p.role) : `<select data-p="${esc(p.id)}" aria-label="Rôle de ${esc(nomDe(p))}">${["client","expert","direction"].map((r) => `<option ${r === p.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td></tr>`).join("")}
-  </tbody></table></div>`;
+    <div class="grille"><div class="champ"><label for="mp">Prénom</label><input id="mp" name="prenom" required></div><div class="champ"><label for="mn">Nom</label><input id="mn" name="nom" required></div></div>
+    <div class="champ"><label for="mr">Rôle</label><select id="mr" name="role"><option value="expert">Expert</option><option value="direction">Direction</option></select></div>
+    <button class="btn petit">Créer le compte</button><p class="aide" style="margin-top:10px">Le membre se connecte avec un code par e-mail, puis installe son second code.</p></form></div>`);
   $app.querySelectorAll("select[data-p]").forEach((s) => s.onchange = async () => { try { await q(sb.from("profils").update({ role: s.value }).eq("id", s.dataset.p)); toast("Rôle mis à jour."); } catch (e) { erreur(e); vueEquipe(); } });
-  document.getElementById("f-membre").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
+  $("f-membre").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
     try { const { error } = await sb.functions.invoke("gerer-compte", { body: v }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erreur || error.message); toast("Compte créé."); vueEquipe(); } catch (e) { erreur(e); } });
 }
 
-/* ---------------- Client : Mon espace ---------------- */
-async function vueClient() {
+/* ================= Client : Mon espace ================= */
+const VISUEL = `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F5BD3"/><stop offset="1" stop-color="#102B72"/></linearGradient></defs>
+  <rect width="400" height="220" fill="url(#ciel)"/><circle cx="320" cy="60" r="26" fill="#D7C19A" opacity=".85"/>
+  <g fill="#fff" opacity=".95"><rect x="70" y="70" width="120" height="150" rx="4"/><rect x="200" y="100" width="90" height="120" rx="4" opacity=".8"/></g>
+  <g fill="#102B72" opacity=".55">${[0,1,2,3,4].map((r) => [0,1,2,3].map((c) => `<rect x="${82 + c * 27}" y="${84 + r * 26}" width="16" height="14" rx="2"/>`).join("")).join("")}${[0,1,2,3].map((r) => [0,1,2].map((c) => `<rect x="${212 + c * 26}" y="${114 + r * 26}" width="14" height="12" rx="2"/>`).join("")).join("")}</g>
+  <path d="M0 210h400v10H0z" fill="#0C2160"/></svg>`;
+async function vueClient(ancre) {
   const dossiers = await q(sb.from("dossiers").select("*").order("created_at", { ascending: false }));
-  if (!dossiers.length) { $app.innerHTML = `<div class="tete"><div><h1>Bonjour ${esc(moi.prenom || "")}</h1><p class="sous">Votre expert 2G CONSULTING prépare votre dossier. Il apparaîtra ici.</p></div></div>`; return; }
-  const d = dossiers[0];
-  const [props, ech, rdv, docs] = await Promise.all([
+  if (!dossiers.length) { coquille("accueil", enTete(`${salut()} ${esc(moi.prenom || "")},`, "Votre expert 2G CONSULTING prépare votre dossier. Il apparaîtra ici très bientôt.")); return; }
+  const d = dossiers[0], cr = d.criteres || {};
+  const [props, ech, rdv, docs, exp] = await Promise.all([
     q(sb.from("propositions").select("*, logements_proposes(*)").eq("dossier_id", d.id).order("envoyee_le", { ascending: false })),
     q(sb.from("echanges").select("*").eq("dossier_id", d.id).order("created_at")),
     q(sb.from("rendez_vous").select("*").eq("dossier_id", d.id).neq("statut", "annule").order("debut")),
-    q(sb.from("documents").select("*").eq("dossier_id", d.id).order("created_at", { ascending: false }))]);
-  const rang = ETAPES_CLIENT.findIndex(([k]) => k === d.statut);
-  const ordre = STATUTS.map(([k]) => k), pos = ordre.indexOf(d.statut);
-  $app.innerHTML = `<div class="tete"><div><h1>Bonjour ${esc(moi.prenom || "")}</h1><p class="sous">${esc(d.titre)}</p>
-    <div class="etapes" aria-label="Avancement de votre projet">${ETAPES_CLIENT.map(([k, t]) => `<span class="${ordre.indexOf(k) <= pos && rang !== -2 ? "ok" : ""}">${t}</span>`).join("")}</div></div></div>
+    q(sb.from("documents").select("*").eq("dossier_id", d.id).order("created_at", { ascending: false })),
+    q(sb.rpc("mon_expert", { d: d.id }))]);
+  const expert = exp?.[0];
+  let cours = ETAPES.findIndex(([, s]) => s.includes(d.statut)); if (d.statut === "clos_gagne") cours = 5; if (cours < 0) cours = 0;
+  const avenir = rdv.filter((r) => r.statut === "prevu" && new Date(r.debut) >= new Date());
+  coquille(ancre ? "accueil#" + ancre : "accueil", enTete(`${salut()} ${esc(moi.prenom || "")},`, "Votre projet immobilier avance. Nous sommes à vos côtés.") + `
+  <section class="projet"><div class="vis">${VISUEL}</div><div class="txt"><small>Mon projet immobilier</small><h2>${esc(d.titre)}</h2>
+    <div class="crit"><span>${esc(cr.secteurs || "Secteurs à préciser")}</span><span>${esc(cr.typologie || "")}</span><span>${cr.budget ? "Budget " + esc(euros(cr.budget)) : ""}</span></div></div></section>
+  <section class="carte" style="margin-bottom:18px"><div class="th"><h2>${ic("cle")} Mon suivi d'acquisition</h2><span class="aide">${cours >= 5 ? "Projet réalisé" : `Étape ${cours + 1} sur 5`}</span></div>
+    <div class="etapes">${ETAPES.map(([t], i) => `<div class="et ${i < cours ? "ok" : i === cours ? "cours" : ""}"><i>${i < cours ? "✓" : i + 1}</i><b>${t}</b><span>${i < cours ? "Terminé" : i === cours ? "En cours" : "À venir"}</span></div>`).join("")}</div></section>
   <div class="deux"><div class="pile">
-    <section class="carte"><h2>Vos propositions</h2>${props.length ? props.map((p) => `<div class="prop"><h3>${esc(p.titre)}</h3><p class="aide">Reçue le ${esc(jour(p.envoyee_le))}</p>${p.message ? `<p>${esc(p.message)}</p>` : ""}
-      <div class="logements">${(p.logements_proposes || []).map((x) => `<div class="lgt"><b>${esc(x.residence)}</b><span class="aide">Lot ${esc(x.lot || "—")} · ${esc(x.typologie || "")} ${x.surface ? "· " + esc(x.surface) + " m²" : ""} ${x.etage ? "· étage " + esc(x.etage) : ""}</span>
-        <span class="prix">${esc(euros(x.prix))}</span>${x.commentaire_expert ? `<span>${esc(x.commentaire_expert)}</span>` : ""}
-        ${x.reponse_client ? `<span class="rep">Votre réponse : <span class="badge ${esc(x.reponse_client)}">${esc(REP[x.reponse_client])}</span></span>` : ""}
-        <form class="f-rep" data-l="${esc(x.id)}"><textarea name="message" aria-label="Votre message sur ce logement" placeholder="Un mot pour votre expert (facultatif)" style="min-height:60px"></textarea>
-        <div class="actions"><button class="btn petit" name="r" value="interesse">Intéressé</button><button class="btn petit sec" name="r" value="question">Une question</button><button class="btn petit sec" name="r" value="refus">Pas pour moi</button></div></form></div>`).join("")}</div></div>`).join("") : '<p class="vide">Votre expert vous enverra ici une sélection de logements.</p>'}</section>
-    <section class="carte"><h2>Messages avec votre expert</h2><div class="fil">${ech.length ? ech.map((m) => `<div class="msg ${m.auteur_id === moi.id ? "moi" : ""}">${esc(m.contenu)}<small>${m.auteur_id === moi.id ? "Vous" : "Votre expert"} · ${esc(heure(m.created_at))}</small></div>`).join("") : '<p class="vide">Aucun message.</p>'}</div>
+    <section class="carte" id="propositions"><div class="th"><h2>${ic("maison")} Mes propositions</h2></div>${props.length ? props.map((p) => `<div class="prop"><h3>${esc(p.titre)}</h3><p class="aide">Reçue le ${esc(jour(p.envoyee_le))}</p>${p.message ? `<p>${esc(p.message)}</p>` : ""}
+      <div class="logements">${(p.logements_proposes || []).map((x) => carteLogement(x, true) + `<form class="f-rep" data-l="${esc(x.id)}"><textarea name="message" aria-label="Votre message sur ce logement" placeholder="Un mot pour votre expert (facultatif)" style="min-height:58px"></textarea>
+        <div class="actions"><button class="btn petit" value="interesse">Intéressé</button><button class="btn petit sec" value="question">Une question</button><button class="btn petit sec" value="refus">Pas pour moi</button></div></form></div>`).join("")}</div></div>`).join("") : '<p class="vide">Votre expert vous enverra ici une sélection de logements choisis pour vous.</p>'}</section>
+    <section class="carte" id="echanges"><div class="th"><h2>${ic("message")} Mes échanges</h2></div><div class="fil">${ech.length ? ech.map((m) => `<div class="msg ${m.auteur_id === moi.id ? "moi" : ""}">${esc(m.contenu)}<small>${m.auteur_id === moi.id ? "Vous" : "Votre expert"} · ${esc(heure(m.created_at))}</small></div>`).join("") : '<p class="vide">Aucun message pour le moment.</p>'}</div>
       <form id="f-msg" class="ligne"><input name="contenu" aria-label="Votre message" placeholder="Écrire à votre expert" required style="flex:1"><button class="btn petit">Envoyer</button></form></section>
   </div><div class="pile">
-    <section class="carte"><h2>Rendez-vous</h2><ul class="liste">${rdv.length ? rdv.map((r) => `<li><span><b>${esc(heure(r.debut))}</b><br><span class="aide">${esc(MODES[r.mode] || "")}${r.statut === "fait" ? " · passé" : ""}</span></span></li>`).join("") : '<li class="vide" style="border:0">Aucun rendez-vous prévu.</li>'}</ul></section>
-    <section class="carte"><h2>Documents</h2><ul class="liste">${docs.length ? docs.map((x) => `<li><span>${esc(x.nom)}</span><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button></li>`).join("") : '<li class="vide" style="border:0">Aucun document partagé.</li>'}</ul></section>
-  </div></div>`;
-  let choix = "";
-  $app.querySelectorAll(".f-rep button").forEach((b) => b.onclick = () => { choix = b.value; });
+    <section class="carte"><div class="th"><h2>${ic("user")} Mon expert</h2></div><div class="expert"><span class="av champ">${esc(init(expert || {}))}</span><span><b style="color:var(--prof)">${esc(expert ? nomDe(expert) : "Votre expert")}</b><br><span class="aide">Expert immobilier · 2G CONSULTING</span>${expert?.email ? `<br><a href="mailto:${esc(expert.email)}">${esc(expert.email)}</a>` : ""}</span></div>
+      <a class="btn sec petit" href="#/accueil#echanges" style="margin-top:14px;width:100%">${ic("message")} Échanger avec mon expert</a></section>
+    <section class="carte" id="rdv"><div class="th"><h2>${ic("agenda")} Mes rendez-vous</h2></div><ul class="liste">${avenir.length ? avenir.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "Rendez-vous")}</b><span>${esc(hm(r.debut))}</span></span></span></li>`).join("") : '<li class="vide">Aucun rendez-vous prévu.</li>'}</ul></section>
+    <section class="carte" id="documents"><div class="th"><h2>${ic("doc")} Mes documents</h2></div><ul class="liste">${docs.length ? docs.map((x) => `<li><span class="q"><span><b>${esc(x.nom)}</b><span>${esc(jour(x.created_at))}</span></span></span><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button></li>`).join("") : '<li class="vide">Aucun document partagé.</li>'}</ul></section>
+  </div></div>`);
   $app.querySelectorAll(".f-rep").forEach((f) => f.addEventListener("submit", async (ev) => { ev.preventDefault();
-    try { await q(sb.rpc("repondre_logement", { p_logement: f.dataset.l, p_reponse: choix || ev.submitter?.value, p_message: f.message.value.trim() || null })); toast("Réponse transmise à votre expert."); vueClient(); } catch (e) { erreur(e); } }));
-  document.getElementById("f-msg").addEventListener("submit", async (ev) => { ev.preventDefault();
-    try { await q(sb.from("echanges").insert({ dossier_id: d.id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); vueClient(); } catch (e) { erreur(e); } });
+    try { await q(sb.rpc("repondre_logement", { p_logement: f.dataset.l, p_reponse: ev.submitter?.value, p_message: f.message.value.trim() || null })); toast("Réponse transmise à votre expert."); vueClient(); } catch (e) { erreur(e); } }));
+  $("f-msg").addEventListener("submit", async (ev) => { ev.preventDefault(); try { await q(sb.from("echanges").insert({ dossier_id: d.id, auteur_id: moi.id, contenu: ev.target.contenu.value.trim() })); vueClient("echanges"); } catch (e) { erreur(e); } });
   $app.querySelectorAll("[data-dl]").forEach((b) => b.onclick = () => ouvrirDoc(b.dataset.dl));
+  if (ancre) { const el = $(ancre); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
 
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { moi = null; ecranEmail(); } });
