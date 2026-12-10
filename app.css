@@ -192,3 +192,11 @@ details summary{cursor:pointer;font-weight:700;color:var(--bleu);padding:8px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--prof);color:#fff;padding:12px 20px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:50}
 .toast.on{opacity:1}.toast.ko{background:var(--fr)}
 .charge{color:var(--muted);text-align:center;padding:80px 0}
+
+details.aj{margin-top:12px;border-top:1px solid var(--line2);padding-top:6px}
+details.aj summary{list-style:none;display:inline-flex;align-items:center;gap:6px;font-size:13px}
+details.aj summary::before{content:"+";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--glacier);color:var(--prof);font-weight:800}
+details.aj[open] summary::before{content:"–"}
+details.aj summary::-webkit-details-marker{display:none}
+details.aj form{margin-top:10px}
+.liste .q .statut{display:inline-flex}
