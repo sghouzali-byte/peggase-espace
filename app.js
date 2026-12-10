@@ -36,6 +36,29 @@ const ICONES = {
   sortie:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/>'
 };
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+/* Agenda et Calendly */
+const CAL_2G = "https://calendly.com/samghouzali/echange-decouverte";
+const gDate = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+function lienAgenda(r, titre, compte) {
+  const debut = new Date(r.debut), fin = r.fin ? new Date(r.fin) : new Date(debut.getTime() + 45 * 60000);
+  const u = new URL("https://calendar.google.com/calendar/render");
+  u.searchParams.set("action", "TEMPLATE");
+  u.searchParams.set("text", titre);
+  u.searchParams.set("dates", gDate(debut) + "/" + gDate(fin));
+  u.searchParams.set("details", "Rendez-vous " + (MODES[r.mode] || "").toLowerCase() + " · PEGGASE by 2G CONSULTING\nhttps://crm.peggase.com/");
+  if (compte) u.searchParams.set("authuser", compte);
+  return u.toString();
+}
+function lienReservation(url, p) {
+  const u = new URL(url || CAL_2G);
+  const nom = [p?.prenom, p?.nom].filter(Boolean).join(" ");
+  if (nom) u.searchParams.set("name", nom);
+  if (p?.email) u.searchParams.set("email", p.email);
+  u.searchParams.set("a1", "Point de suivi sur mon dossier");
+  return u.toString();
+}
+const ouvrirAgenda = (email) => "https://calendar.google.com/calendar/u/0/r" + (email ? "?authuser=" + encodeURIComponent(email) : "");
+const creneau = (href) => `<a class="creneau" href="${esc(href)}" target="_blank" rel="noopener">Choisir un créneau →</a>`;
 const LOGO = (cls = "") => `<svg class="${cls}" viewBox="0 -4 539 76" role="img" aria-label="PEGGASE"><use href="#peg-logo"/></svg>`;
 
 const $app = document.getElementById("app"), $toast = document.getElementById("toast");
@@ -149,7 +172,7 @@ async function demarrer() {
 /* ================= Coquille ================= */
 function coquille(actif, contenu) {
   const liens = estEquipe()
-    ? [["accueil","accueil","Tableau de bord"],["dossiers","dossiers","Dossiers clients"],["taches","taches","Tâches et relances"], ...(moi.role === "direction" ? [["equipe","equipe","Équipe et comptes"]] : [])]
+    ? [["accueil","accueil","Tableau de bord"],["dossiers","dossiers","Dossiers clients"],["taches","taches","Tâches et relances"],["agenda","agenda","Mon agenda"], ...(moi.role === "direction" ? [["equipe","equipe","Équipe et comptes"]] : [])]
     : [["accueil","accueil","Mon tableau de bord"],["accueil#propositions","maison","Mes propositions"],["accueil#echanges","message","Mes échanges"],["accueil#rdv","agenda","Mes rendez-vous"],["accueil#documents","doc","Mes documents"]];
   $app.innerHTML = `<div class="shell"><aside class="side">
     <a class="brand" href="#/accueil">${LOGO()}<small>${estEquipe() ? "CRM professionnel" : "by 2G CONSULTING"}</small></a>
@@ -171,6 +194,7 @@ async function router() {
     if (page === "dossier" && id) return await vueDossier(id);
     if (page === "dossiers") return await vueDossiers();
     if (page === "taches") return await vueTaches();
+    if (page === "agenda") return await vueAgenda();
     if (page === "equipe" && moi.role === "direction") return await vueEquipe();
     return await vueTableau();
   } catch (e) { erreur(e); coquille("", `<p class="charge">Impossible d'afficher cette page.</p>`); }
@@ -320,7 +344,7 @@ async function vueDossier(id) {
       <ul class="liste" id="taches">${taches.length ? taches.map((t) => `<li class="${t.faite ? "fait" : ""}"><span class="q"><input type="checkbox" class="cb" data-t="${esc(t.id)}" ${t.faite ? "checked" : ""} aria-label="Faite : ${esc(t.titre)}"><span><b>${esc(t.titre)}</b></span></span><span class="${!t.faite && t.echeance && t.echeance < aujourdhui() ? "retard" : "aide"}">${esc(jour(t.echeance))}</span></li>`).join("") : '<li class="vide">Aucune tâche.</li>'}</ul>
       <details class="aj"><summary>Ajouter une tâche</summary><form id="f-tache"><div class="grille"><div class="champ"><label for="tt">Nouvelle tâche</label><input id="tt" name="titre" required></div><div class="champ"><label for="te">Échéance</label><input id="te" name="echeance" type="date" value="${aujourdhui()}"></div></div><button class="btn petit sec">Ajouter</button></form></details></section>
     <section class="carte"><div class="th"><h2>${ic("agenda")} Rendez-vous</h2></div>
-      <ul class="liste">${rdv.length ? rdv.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "")}</b><span>${esc(hm(r.debut))}</span></span></span><select data-r="${esc(r.id)}" aria-label="Statut du rendez-vous" style="max-width:120px;min-height:36px;padding:4px 10px"><option value="prevu" ${r.statut === "prevu" ? "selected" : ""}>Prévu</option><option value="fait" ${r.statut === "fait" ? "selected" : ""}>Fait</option><option value="annule" ${r.statut === "annule" ? "selected" : ""}>Annulé</option></select></li>`).join("") : '<li class="vide">Aucun rendez-vous.</li>'}</ul>
+      <ul class="liste">${rdv.length ? rdv.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "")}</b><span>${esc(hm(r.debut))} · <a href="${esc(lienAgenda(r, "PEGGASE · " + (d?.titre || "Rendez-vous client"), moi.agenda_email))}" target="_blank" rel="noopener">Ajouter à mon agenda</a></span></span></span><select data-r="${esc(r.id)}" aria-label="Statut du rendez-vous" style="max-width:120px;min-height:36px;padding:4px 10px"><option value="prevu" ${r.statut === "prevu" ? "selected" : ""}>Prévu</option><option value="fait" ${r.statut === "fait" ? "selected" : ""}>Fait</option><option value="annule" ${r.statut === "annule" ? "selected" : ""}>Annulé</option></select></li>`).join("") : '<li class="vide">Aucun rendez-vous.</li>'}</ul>
       <details class="aj"><summary>Ajouter un rendez-vous</summary><form id="f-rdv"><div class="grille"><div class="champ"><label for="rd">Date et heure</label><input id="rd" name="debut" type="datetime-local" required></div><div class="champ"><label for="rm">Mode</label><select id="rm" name="mode"><option value="telephone">Téléphone</option><option value="visio">Visio</option><option value="bureau">Au bureau</option></select></div></div><button class="btn petit sec">Ajouter</button></form></details></section>
     <section class="carte"><div class="th"><h2>${ic("doc")} Documents</h2></div>
       <ul class="liste">${docs.length ? docs.map((x) => `<li><span class="q"><span><b>${esc(x.nom)}</b><span>${x.visibilite === "client" ? "Visible par le client" : "Interne"} · ${esc(jour(x.created_at))}</span></span></span><span class="ligne"><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button><button class="lien" data-vis="${esc(x.id)}" data-v="${esc(x.visibilite)}">${x.visibilite === "client" ? "Rendre interne" : "Montrer au client"}</button></span></li>`).join("") : '<li class="vide">Aucun document.</li>'}</ul>
@@ -401,6 +425,32 @@ async function vueTaches() {
   $("tl").addEventListener("change", async (e) => { const c = e.target.closest("[data-t]"); if (!c) return; try { await q(sb.from("taches").update({ faite: c.checked }).eq("id", c.dataset.t)); c.closest("li").classList.toggle("fait", c.checked); toast("Tâche faite."); } catch (er) { erreur(er); } });
 }
 
+/* ================= Équipe : mon agenda ================= */
+async function vueAgenda() {
+  const [rdv, dossiers] = await Promise.all([
+    q(sb.from("rendez_vous").select("*").eq("statut", "prevu").gte("debut", new Date(Date.now() - 3600000).toISOString()).order("debut").limit(30)),
+    q(sb.from("dossiers").select("id,titre"))]);
+  const D = Object.fromEntries(dossiers.map((d) => [d.id, d]));
+  const cal = moi.calendly_url, mail = moi.agenda_email;
+  coquille("agenda", enTete("Mon agenda", "Votre lien de réservation, votre agenda et vos prochains rendez-vous.") + `
+  <div class="kpis kpis-3">
+    <a class="kpi fonce" href="${esc(ouvrirAgenda(mail))}" target="_blank" rel="noopener"><span class="ic">${ic("agenda")}</span><span><b style="font-size:17px">Ouvrir mon agenda</b><span>${esc(mail || "Adresse à renseigner")}</span></span></a>
+    <a class="kpi" href="https://calendly.com/app/scheduled_events/user/me" target="_blank" rel="noopener"><span class="ic">${ic("taches")}</span><span><b style="font-size:17px">Mes réservations Calendly</b><span>Rendez-vous pris en ligne</span></span></a>
+    <button class="kpi" id="copier" type="button" ${cal ? "" : "disabled"}><span class="ic">${ic("message")}</span><span><b style="font-size:17px">Copier mon lien</b><span>${esc(cal ? cal.replace("https://", "") : "Lien à renseigner")}</span></span></button>
+  </div>
+  <div class="deux"><section class="carte"><div class="th"><h2>${ic("agenda")} Prochains rendez-vous</h2><span class="aide">${rdv.length} prévu(s)</span></div>
+    <ul class="liste">${rdv.length ? rdv.map((r) => { const t = D[r.dossier_id]?.titre || "Dossier"; return `<li><span class="q">${dateBloc(r.debut)}<span><b><a href="#/dossier/${esc(r.dossier_id)}" style="color:inherit;text-decoration:none">${esc(t)}</a></b><span>${esc(MODES[r.mode] || "")} · ${esc(hm(r.debut))}</span></span></span><a class="lien" href="${esc(lienAgenda(r, "PEGGASE · " + t, mail))}" target="_blank" rel="noopener">Ajouter à mon agenda</a></li>`; }).join("") : '<li class="vide">Aucun rendez-vous à venir.</li>'}</ul></section>
+  <section class="carte"><div class="th"><h2>${ic("user")} Mes liens</h2></div>
+    <p class="aide" style="margin-top:0">Vos clients voient votre lien de réservation dans leur espace, avec leur nom et leur e-mail déjà remplis.</p>
+    <form id="f-liens"><div class="champ"><label for="lc">Lien Calendly</label><input id="lc" name="calendly_url" type="url" placeholder="https://calendly.com/…" value="${esc(cal || "")}" pattern="https://calendly\.com/.+"></div>
+    <div class="champ"><label for="la">Adresse de mon agenda</label><input id="la" name="agenda_email" type="email" placeholder="prenom@2gconsulting.fr" value="${esc(mail || "")}"></div>
+    <button class="btn petit">Enregistrer</button></form>
+    ${cal ? `<div style="margin-top:16px">${creneau(cal)}</div><p class="aide" style="margin-top:4px">Aperçu du lien vu par vos clients.</p>` : ""}</section></div>`);
+  const b = $("copier"); if (b && cal) b.onclick = async () => { try { await navigator.clipboard.writeText(cal); toast("Lien copié."); } catch { toast(cal); } };
+  $("f-liens").addEventListener("submit", async (ev) => { ev.preventDefault(); const v = form(ev.target);
+    try { moi = await q(sb.from("profils").update({ calendly_url: v.calendly_url.trim() || null, agenda_email: v.agenda_email.trim().toLowerCase() || null }).eq("id", moi.id).select("*").single()); toast("Liens enregistrés."); vueAgenda(); } catch (e) { erreur(e); } });
+}
+
 /* ================= Direction : équipe ================= */
 async function vueEquipe() {
   const profils = await q(sb.from("profils").select("*").order("role").order("nom"));
@@ -450,8 +500,10 @@ async function vueClient(ancre) {
       <form id="f-msg" class="ligne"><input name="contenu" aria-label="Votre message" placeholder="Écrire à votre expert" required style="flex:1"><button class="btn petit">Envoyer</button></form></section>
   </div><div class="pile">
     <section class="carte"><div class="th"><h2>${ic("user")} Mon expert</h2></div><div class="expert"><span class="av champ">${esc(init(expert || {}))}</span><span><b style="color:var(--prof)">${esc(expert ? nomDe(expert) : "Votre expert")}</b><br><span class="aide">Expert immobilier · 2G CONSULTING</span>${expert?.email ? `<br><a href="mailto:${esc(expert.email)}">${esc(expert.email)}</a>` : ""}</span></div>
+      <p class="aide" style="margin:14px 0 4px">Un point avec votre expert ? Réservez en ligne, par téléphone ou en visio.</p>${creneau(lienReservation(expert?.calendly_url, moi))}
       <a class="btn sec petit" href="#/accueil#echanges" style="margin-top:14px;width:100%">${ic("message")} Échanger avec mon expert</a></section>
-    <section class="carte" id="rdv"><div class="th"><h2>${ic("agenda")} Mes rendez-vous</h2></div><ul class="liste">${avenir.length ? avenir.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "Rendez-vous")}</b><span>${esc(hm(r.debut))}</span></span></span></li>`).join("") : '<li class="vide">Aucun rendez-vous prévu.</li>'}</ul></section>
+    <section class="carte" id="rdv"><div class="th"><h2>${ic("agenda")} Mes rendez-vous</h2></div><ul class="liste">${avenir.length ? avenir.map((r) => `<li><span class="q">${dateBloc(r.debut)}<span><b>${esc(MODES[r.mode] || "Rendez-vous")}</b><span>${esc(hm(r.debut))} · <a href="${esc(lienAgenda(r, "Rendez-vous avec mon expert PEGGASE"))}" target="_blank" rel="noopener">Ajouter à mon agenda</a></span></span></span></li>`).join("") : '<li class="vide">Aucun rendez-vous prévu.</li>'}</ul>
+      <div style="margin-top:12px">${creneau(lienReservation(expert?.calendly_url, moi))}</div></section>
     <section class="carte" id="documents"><div class="th"><h2>${ic("doc")} Mes documents</h2></div><ul class="liste">${docs.length ? docs.map((x) => `<li><span class="q"><span><b>${esc(x.nom)}</b><span>${esc(jour(x.created_at))}</span></span></span><button class="lien" data-dl="${esc(x.chemin_stockage)}">Ouvrir</button></li>`).join("") : '<li class="vide">Aucun document partagé.</li>'}</ul></section>
   </div></div>`);
   $app.querySelectorAll(".f-rep").forEach((f) => f.addEventListener("submit", async (ev) => { ev.preventDefault();

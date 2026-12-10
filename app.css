@@ -200,3 +200,11 @@ details.aj[open] summary::before{content:"–"}
 details.aj summary::-webkit-details-marker{display:none}
 details.aj form{margin-top:10px}
 .liste .q .statut{display:inline-flex}
+/* Agenda et Calendly */
+.kpis.kpis-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.kpis.kpis-3{grid-template-columns:1fr}}
+button.kpi{font:inherit;border:0;text-align:left;cursor:pointer;width:100%}
+button.kpi:disabled{opacity:.55;cursor:default}
+.creneau{display:inline-block;color:#1517e8;font-weight:700;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;padding:4px 0}
+.creneau:hover{text-decoration-thickness:2px}
+.liste a.lien{white-space:nowrap}
