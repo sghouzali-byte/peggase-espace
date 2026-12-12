@@ -1,0 +1,15 @@
+/* PEGGASE · charte V4 · page de connexion (12/12/2026) */
+@font-face{font-family:"Montserrat";src:url(fonts/montserrat-var.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212,U+FEFF}
+@font-face{font-family:"Montserrat";src:url(fonts/montserrat-var-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+:root{--bleu:#19377C;--prof:#19377C;--nuit:#19377C;--ink:#19377C;--txt:#26313D;--muted:#455D78;--champ:#D7C8AA;--gris:#F4F8FF;--line:#DCE5F2;--fr:#BD1258;--frh:#9E0F4A}
+body,input,button{font-family:"Montserrat",system-ui,sans-serif!important}
+.side{background:#F4F8FF!important;color:var(--txt);border-right:1px solid var(--line)}
+.side::after{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 35%)!important;mask-image:linear-gradient(to bottom,transparent,#000 35%)!important}
+.logo{color:var(--bleu)!important}
+.side h1{font:800 38px/1.1 "Montserrat",system-ui,sans-serif!important;color:var(--bleu);letter-spacing:-.015em}
+.side h1 span{color:var(--fr)}
+.side p{color:var(--muted)!important}
+.side small{color:var(--muted)!important;background:rgba(255,255,255,.85);padding:4px 10px;border-radius:99px}
+.box h2{font-weight:800!important;font-family:"Montserrat",system-ui,sans-serif!important;color:var(--bleu)}
+.btn{background:var(--fr)!important}.btn:hover{background:var(--frh)!important}
+.tabs button[aria-selected=true]{outline-color:var(--champ)}
