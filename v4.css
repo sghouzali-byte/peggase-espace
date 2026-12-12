@@ -12,7 +12,8 @@
 }
 html body,body button,body input,body select,body textarea{font-family:"Montserrat",system-ui,sans-serif}
 [style*="Cormorant"],h1,h2,h3{font-family:"Montserrat",system-ui,sans-serif!important}
-body h1,body .hello,body .greet{font-weight:800;color:var(--bleu);letter-spacing:-.01em}
+body h1{font-weight:800!important;color:var(--bleu);letter-spacing:-.015em}
+body h2{font-weight:700}
 
 /* Barre latérale : blanche, filet bleu ciel, rubrique active en bleu ciel avec accent framboise */
 .side,.shell.crm .side{background:#fff!important;color:var(--txt);border-right:1px solid var(--line)}

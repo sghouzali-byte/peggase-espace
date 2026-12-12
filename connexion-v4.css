@@ -9,7 +9,7 @@ body,input,button{font-family:"Montserrat",system-ui,sans-serif!important}
 .side h1{font:800 38px/1.1 "Montserrat",system-ui,sans-serif!important;color:var(--bleu);letter-spacing:-.015em}
 .side h1 span{color:var(--fr)}
 .side p{color:var(--muted)!important}
-.side small{color:var(--muted)!important;background:rgba(255,255,255,.85);padding:4px 10px;border-radius:99px}
+.side small{color:var(--muted)!important;background:rgba(255,255,255,.9);padding:4px 10px;border-radius:99px;align-self:flex-start;width:fit-content}
 .box h2{font-weight:800!important;font-family:"Montserrat",system-ui,sans-serif!important;color:var(--bleu)}
 .btn{background:var(--fr)!important}.btn:hover{background:var(--frh)!important}
 .tabs button[aria-selected=true]{outline-color:var(--champ)}
