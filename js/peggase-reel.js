@@ -270,7 +270,7 @@
     barre: function (S, esc, I) {
       var role = { admin: "Administrateur", expert: "Expert", collaborateur: "Collaborateur", client: "Espace client" }[PROFIL.role] || "";
       var sel = !EQUIPE && S.dossiers.length > 1 ? '<label class="sr" for="cid">Projet</label><select id="cid" data-cid>' + S.dossiers.map(function (D) { return '<option value="' + esc(D.id) + '"' + (D.id === S.cid ? " selected" : "") + ">" + esc(D.id) + "</option>"; }).join("") + "</select>" : "";
-      return '<div class="demo"><span class="tag">' + I.lock + "Environnement de test · données fictives</span>" + sel + '<span class="sp"></span><span class="who-in">' + esc((MOI.prenom + " " + MOI.nom).trim()) + " · " + role + '</span><button class="lnk" data-logout>Se déconnecter</button></div>';
+      return '<div class="demo"><span class="tag">' + I.lock + "Environnement de test · données fictives</span>" + sel + '<span class="sp"></span><span class="who-in">' + esc(((MOI.prenom || "") + " " + (MOI.nom || "")).trim() || MOI.email || "") + " · " + role + '</span><button class="lnk" data-logout>Se déconnecter</button></div>';
     }
   };
 
