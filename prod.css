@@ -1,0 +1,4 @@
+/* Ajouts de l'environnement réel : écran de chargement et nom de la personne connectée. Aucun changement de la direction artistique. */
+.boot{min-height:60vh;display:grid;place-items:center;font:500 15px/1.5 "Manrope",system-ui,sans-serif;color:#6B7488;text-align:center;padding:24px}
+.who-in{font-size:12.5px;font-weight:600;color:inherit;opacity:.85;white-space:nowrap}
+@media (max-width:600px){.who-in{display:none}}
