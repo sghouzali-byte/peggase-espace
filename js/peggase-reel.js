@@ -29,7 +29,7 @@
   /* ---------- Chargement ---------- */
   function charger() {
     var q = [
-      sb.from("dossiers").select("id, reference, relation, statut, qualifie, type_projet, origine, created_at, contacts(id, prenom, nom, profil_id), criteres_recherche(details), dossier_etapes(etape, statut, actions_faites), dossier_acces(profil_id, niveau, revoque_le, profils(prenom, nom, email)), dossier_evenements(texte, created_at)").order("created_at"),
+      sb.from("dossiers").select("id, reference, relation, statut, qualifie, type_projet, origine, created_at, contacts(id, prenom, nom, profil_id), criteres_recherche(details), dossier_etapes(etape, statut, actions_faites), dossier_acces(profil_id, niveau, revoque_le, profils!dossier_acces_profil_id_fkey(prenom, nom, email)), dossier_evenements(texte, created_at)").order("created_at"),
       sb.from("propositions").select("id, reference, dossier_id, message, statut, envoyee_le, proposition_lots(id, ordre, lot_id, prix_propose, offre_commerciale, avantages, limites, avis_expert, pourquoi, reponse_client, vu_par_client_le, lots(numero, residences(code)))").order("created_at"),
       sb.from("options_reservations").select("id, dossier_id, lot_id, proposition_lot_id, type, statut, fin"),
       sb.from("conversations").select("id, dossier_id, sujet, created_at, messages(id, auteur_id, contenu, created_at, lu_par_client_le, lu_par_equipe_le)").order("created_at"),
@@ -118,7 +118,7 @@
 
   /* ---------- Expert affiché au client ---------- */
   function expertDe(S0) {
-    return sb.from("dossier_acces").select("niveau, profils(prenom, nom, email)").is("revoque_le", null).eq("niveau", "responsable").limit(1).then(function (r) {
+    return sb.from("dossier_acces").select("niveau, profils!dossier_acces_profil_id_fkey(prenom, nom, email)").is("revoque_le", null).eq("niveau", "responsable").limit(1).then(function (r) {
       var p = r.data && r.data[0] && r.data[0].profils;
       if (!p) return { nom: "Votre conseiller dédié", img: "img/expert.svg" };
       return { nom: ((p.prenom || "") + " " + String(p.nom || "").toUpperCase()).trim(), img: p.email === "sghouzali@2gconsulting.fr" ? "img/samir.jpg" : "img/expert.svg" };

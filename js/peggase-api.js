@@ -38,7 +38,7 @@
       return sb.from("dossiers").select("id, reference, relation, statut, prochaine_action, prochaine_action_le, updated_at, contacts(prenom, nom, email, telephone)").order("updated_at", { ascending: false }).then(ok);
     },
     dossier: function (id) {
-      return sb.from("dossiers").select("*, contacts(*), criteres_recherche(*), dossier_etapes(etape, statut, actions_faites, maj_le), dossier_acces(profil_id, niveau, revoque_le, profils(prenom, nom))").eq("id", id).single().then(ok);
+      return sb.from("dossiers").select("*, contacts(*), criteres_recherche(*), dossier_etapes(etape, statut, actions_faites, maj_le), dossier_acces(profil_id, niveau, revoque_le, profils!dossier_acces_profil_id_fkey(prenom, nom))").eq("id", id).single().then(ok);
     },
     etapes: function () { return sb.from("etapes").select("*").order("num").then(ok); },
     compteurs: function (dossierId) { return sb.rpc("compteurs", { p_dossier: dossierId }).then(ok); },
